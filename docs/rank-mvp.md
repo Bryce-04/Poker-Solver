@@ -91,21 +91,21 @@ honestly in the app. Re-run the script if the deck or the grading changes.
 
 ## 4. Data
 
-### 4.1 Table `decisions` (new migration, the next number after `0004`)
+### 4.1 Table `decisions` (migration `0005`, built)
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | uuid, primary key | **Made by the client**, so a retried upload is harmless (idempotent). |
-| `user_id` | uuid, not null | From the sign-in token, never from the body. Indexed with `decided_at`. |
+| `user_id` | uuid | From the sign-in token, never from the body. Half of the primary key. |
+| `id` | uuid | **Made by the client**, so a retried upload is harmless. The other half of the primary key, so one account's ids can never touch another's rows. |
 | `source` | text | `drill` or `table`. |
-| `spot_id` | text, ≤ 64 | The Drill spot id, or the practice-table spot key. |
-| `verdict` | text | `best`, `good` or `miss`. |
-| `points` | real | 1, 0.5 or 0. Must agree with `verdict` (the server checks). |
-| `weight` | real | What the client believed it was (1.0, 0.5, or 0 for a same-day repeat); the server recomputes. |
-| `decided_at` | bigint | Client ms. Reject more than 24 h in the future, the same rule as `progress.py`. |
+| `spot_id` | text, 64 max | The Drill spot id, or the practice-table spot key. |
+| `verdict` | text | `best`, `good` or `miss` (the table has no `good`). |
+| `points` | real | 1, 0.5 or 0. The server rejects a mismatch with the verdict. |
+| `decided_at` | bigint | Client ms. Rejected if more than 24 h in the future (same rule as `progress.py`). |
 
-Cap rows per account (e.g. 2,000, like `MAX_LESSONS_PER_USER`) so one account cannot fill the table.
-Each user only ever sees their own rows. Follow the patterns in `routes/progress.py`.
+Index on `(user_id, decided_at)`. No weight column: the weight (the source's weight, and zero for a repeat
+the same day) is worked out when the rank is computed, so changing the formula never needs a migration.
+Each account keeps its latest 2,000 decisions and older ones are pruned. Each user only ever sees their own rows.
 
 ### 4.2 API
 

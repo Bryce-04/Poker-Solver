@@ -8,7 +8,7 @@ no-op there). It never overrides an already-set env var.
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -112,3 +112,22 @@ class CoachMessageRow(Base):
     kind = Column(Text, nullable=False)
     payload = Column(JSONB, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class DecisionRow(Base):
+    """One graded decision of one user, from the Drill or the practice table: the raw material for the
+    rank (app/rank.py, docs/rank-mvp.md). The primary key is (user_id, id): the client makes `id`, so a
+    retried upload is harmless, and one account's ids can never touch another's rows. `decided_at` is the
+    client's clock in milliseconds (routes/rank.py rejects the future). The rank is computed from these
+    rows on every read, so a change to the formula never needs a migration."""
+
+    __tablename__ = "decisions"
+    __table_args__ = (Index("ix_decisions_user_decided", "user_id", "decided_at"),)
+
+    user_id = Column(UUID(as_uuid=True), primary_key=True)
+    id = Column(UUID(as_uuid=True), primary_key=True)
+    source = Column(String(16), nullable=False)
+    spot_id = Column(String(64), nullable=False)
+    verdict = Column(String(8), nullable=False)
+    points = Column(Float, nullable=False)
+    decided_at = Column(BigInteger, nullable=False)
