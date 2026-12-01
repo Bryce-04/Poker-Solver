@@ -189,7 +189,7 @@ handles two players on one street), the "Also solve the river" checkbox, and a b
 2. **Storage (built):** the `decisions` migration, `POST /rank/decisions`, `GET /rank`, API tests (including idempotency,
    bad points, future time, per-user isolation).
 3. **Recording (built):** `lib/decisionLog.ts` keeps every graded decision on the device (per account, or a guest log the account claims at its first sync) and uploads in batches of 50, marking each batch done as it lands; `lib/useRecordDecision.ts` is called by the Drill and the practice table. A failed upload keeps everything waiting for the next sync.
-4. **UI:** rank card, Drill ticker, session summary, promotion moment, signed-out banner.
+4. **UI (built, except the in-play ticker):** `components/Rank/` has the badge (a shield per tier, one pip per step), the Train hub's rank card, the Drill start screen's chip, and the Drill summary's "what this session did" (promotion and placement are celebrated, a demotion is calm). `lib/useRank.ts` keeps it live (device count signed out, the server's rank signed in, a placeholder while it loads); `lib/rankView.ts` holds the wording and arithmetic. **Not built: the quiet in-play ticker.** A signed-in player's true rank needs the server, so a number that moves after every answer would be a guess that the summary then corrects; the summary and start chip carry the story instead. Revisit once there is real play to look at.
 5. **Navigation:** Train first, `/` opens Train, update the phone tab bar and sidebar and their tests.
 6. **Polish pass:** the §6 checklist, real-phone testing, user testing, fixes.
 

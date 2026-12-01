@@ -275,6 +275,18 @@ one usage limit**. One PR per phase.
   - deploying (Render needs migration `0004`);
   - a real-device check.
 
+**Rank (proposed, branch `rank-mvp-design`; spec `docs/rank-mvp.md`)**: a rating of decision quality against the
+solver, not chips. Every graded Drill answer (weight 1) and practice-table decision (weight 0.5, graded against the
+charts) is a decision; form is the weighted average of the last 50 counted, 20 place you, five tiers with a 3-point
+demotion buffer, one counted answer per spot per UTC day. The formula is in **two languages that must change
+together**: `apps/api/app/rank.py` and `apps/web/src/lib/rank.ts`, both run `apps/web/src/data/rank.fixtures.json`.
+Tier floors come from `apps/api/scripts/rank_calibration.py` (re-run it if the deck or grading changes). Storage is
+table `decisions` (migration `0005`, keyed by user and a client-made id so retries can't double count) behind
+`POST /rank/decisions` and `GET /rank` (`app/routes/rank.py`); the server computes the rank on every read. The app
+records on the device first (`lib/decisionLog.ts`: a guest log the account claims at its first sync, batches of 50,
+each marked done as it lands), via `lib/useRecordDecision.ts` from `DrillPage` and `PracticeTable`; the UI is
+`components/Rank/` and `lib/useRank.ts`. Not done: Train as the first tab (phase 5) and the polish pass (phase 6).
+
 **Coach chat (2026-11-05)**: `POST /coach/chat` streams the same grounded coach (SSE `delta` /
 `done` / `fallback` / `error` events; on any failure before the first word the reply is the app's own
 explanation, never an error) and takes the conversation so far, so the learner can ask follow-ups.

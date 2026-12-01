@@ -18,6 +18,16 @@ interface Log {
   pending: string[];
 }
 
+type Listener = (event: { kind: "record" } | { kind: "sync"; snapshot: RankSnapshot; synced: boolean }) => void;
+const listeners = new Set<Listener>();
+
+/** Hears about every recorded decision and every finished sync (the rank card and the Drill update live). */
+export function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+const emit: Listener = (event) => listeners.forEach((l) => l(event));
+
 const keyFor = (account: string | null): string => (account === null ? KEY : `${KEY}:${account}`);
 
 function readLog(account: string | null): Log {
@@ -65,6 +75,7 @@ export function recordDecision(account: string | null, decision: RankDecision): 
   const dropped = decisions.length > MAX_LOGGED ? decisions.splice(0, decisions.length - MAX_LOGGED) : [];
   const gone = new Set(dropped.map((d) => d.id));
   writeLog(account, { decisions, pending: [...log.pending, decision.id].filter((id) => !gone.has(id)) });
+  emit({ kind: "record" });
 }
 
 /** The rank from what this device holds. Used while signed out, offline, or before the server answers. */
@@ -89,7 +100,7 @@ function markUploaded(account: string, ids: readonly string[]): void {
  * while signed out (the guest log) is claimed by the account on its first sync and then cleared. If the
  * server can't be reached the device's own rank is returned and the next sync uploads what's waiting.
  */
-export async function syncDecisions(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
   // Claim the guest log: its decisions join the account's and wait to be uploaded.
   const guest = readLog(null);
   const own = readLog(account);
@@ -139,7 +150,22 @@ export async function syncDecisions(account: string): Promise<{ snapshot: RankSn
   return { snapshot, synced: true };
 }
 
+export async function syncDecisions(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+  const result = await runSync(account);
+  emit({ kind: "sync", ...result });
+  return result;
+}
+
 let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Uploads right now (cancelling a pending delayed upload): the Drill's summary wants the rank as it stands. */
+export function flushSync(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+  if (timer !== null) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  return syncDecisions(account);
+}
 
 /** Uploads soon, once a burst of answers has settled (so a 15-hand Drill session is a few requests, not 15). */
 export function scheduleSync(account: string, delayMs = 1500): void {

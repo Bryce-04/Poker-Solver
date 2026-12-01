@@ -198,4 +198,23 @@ describe("DrillPage settings", () => {
     expect(pendingCount(null)).toBe(2);
     expect(localRank(null).counted).toBe(2);
   });
+
+  it("shows your rank on the start screen, unranked until you've played", () => {
+    open();
+    expect(screen.getByText(/unranked/i)).toBeTruthy();
+    expect(screen.getByText(/0 of 20 to place/i)).toBeTruthy();
+  });
+
+  it("ends a session by saying what it did to your rank", () => {
+    open();
+    play();
+    for (let i = 0; i < 15; i++) {
+      answerFirst();
+      fireEvent.keyDown(window, { key: " " }); // on to the next hand; after the last one, the summary
+    }
+    const card = screen.getByRole("region", { name: /your rank/i });
+    expect(card.textContent).toMatch(/placement: 15 of 20/i);
+    expect(card.textContent).toMatch(/5 more graded hands/i);
+    expect(screen.getByRole("button", { name: /play again/i })).toBeTruthy();
+  });
 });

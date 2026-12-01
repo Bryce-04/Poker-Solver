@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from "react";
+import { flushSync, localRank } from "../../lib/decisionLog";
+import { haptic } from "../../lib/haptics";
+import type { RankSnapshot } from "../../lib/rank";
+import { changeText, currentChange, describeChange, tierProgress } from "../../lib/rankView";
+import { useRank } from "../../lib/useRank";
+import { RankBadge } from "./RankBadge";
+import "./Rank.css";
+
+/**
+ * What a Drill session did to the rank: sets the rank from before the session against the rank after it. It
+ * uploads what is waiting first (so the server's count is current), shows a placeholder for that moment, and if
+ * the server can't be reached uses the device's own count. A promotion gets a short celebration and a tap of
+ * haptics (if the player has turned them on); a demotion is calm and points forward.
+ */
+export function RankChange({ before }: { before: RankSnapshot | null }) {
+  const { account } = useRank();
+  // Signed out, the device's own count is the answer and is worked out as it is drawn. Signed in, it is the
+  // server's rank, which arrives once what is waiting has been uploaded.
+  const [fromServer, setFromServer] = useState<{ account: string; snapshot: RankSnapshot } | null>(null);
+  useEffect(() => {
+    if (account === null) return;
+    let cancelled = false;
+    void flushSync(account).then((r) => {
+      if (!cancelled) setFromServer({ account, snapshot: r.snapshot });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [account]);
+  const after = account === null ? localRank(null) : fromServer?.account === account ? fromServer.snapshot : null;
+
+  // With no earlier rank to compare with, say where you stand rather than guess at movement.
+  const change = after ? (before ? describeChange(before, after) : currentChange(after)) : null;
+  const text = after && change ? changeText(change, after) : null;
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (text?.celebrate && !celebrated.current) {
+      celebrated.current = true;
+      haptic("best");
+    }
+  }, [text]);
+
+  if (!after || !change || !text) return <div className="rank-change rank-change--loading" aria-hidden="true" />;
+  const tier = after.tier;
+  const progress = tierProgress(after);
+  return (
+    <section className={`rank-change${text.celebrate ? " rank-change--celebrate" : ""}`} aria-label="Your rank" aria-live="polite">
+      <RankBadge tier={tier} size="md" />
+      <div className="rank-change__text">
+        <p className="rank-change__headline">{text.headline}</p>
+        <p className="rank-change__detail">{text.detail}</p>
+        {progress && (change.kind === "placed" || change.kind === "promoted" || change.kind === "demoted") && (
+          <p className="rank-change__detail">
+            {progress.form}% · {progress.toNext !== null && progress.nextLabel ? `${progress.toNext} points to ${progress.nextLabel}` : "top tier"}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

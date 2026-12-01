@@ -29,6 +29,10 @@ import {
 import { readBetDisplay, readHaptics, writeBetDisplay, writeHaptics } from "../lib/drillSettings";
 import { haptic } from "../lib/haptics";
 import { useRecordDecision } from "../lib/useRecordDecision";
+import { useRank } from "../lib/useRank";
+import type { RankSnapshot } from "../lib/rank";
+import { RankChip } from "../components/Rank/RankCard";
+import { RankChange } from "../components/Rank/RankChange";
 import { drillCoachContext, suggestedQuestions } from "../lib/coach";
 import { CoachChat } from "../components/CoachChat/CoachChat";
 import "./DrillPage.css";
@@ -277,10 +281,15 @@ function Game({
   const [round, setRound] = useState(() => Date.now());
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [best, setBest] = useState<number | null>(readBest);
+  // The rank as the session began, so the summary can say what the session did to it. Null when the account's
+  // rank hadn't loaded yet (the summary then just says where you stand).
+  const rank = useRank();
+  const [rankBefore, setRankBefore] = useState<RankSnapshot | null>(null);
 
   const cards = useMemo(() => shuffled(DECK.spots, round).slice(0, SESSION_LENGTH), [round]);
 
   function play() {
+    setRankBefore(rank.loading ? null : rank.snapshot);
     setRound(Date.now());
     setAnswers([]);
     setPhase("playing");
@@ -329,7 +338,7 @@ function Game({
         />
       )}
       {phase === "done" && (
-        <Summary answers={answers} best={best} betDisplay={betDisplay} onAgain={play} />
+        <Summary answers={answers} best={best} betDisplay={betDisplay} rankBefore={rankBefore} onAgain={play} />
       )}
     </>
   );
@@ -391,6 +400,7 @@ function Start({ best, onPlay }: { best: number | null; onPlay: () => void }) {
         {SESSION_LENGTH} hands. Change the table color in settings (top right).
       </p>
       {best !== null && <p className="start__best">Best score: {best} / {SESSION_LENGTH}</p>}
+      <RankChip />
       <button type="button" className="game__primary" onClick={onPlay} autoFocus>
         Play
       </button>
@@ -677,11 +687,13 @@ function Summary({
   answers,
   best,
   betDisplay,
+  rankBefore,
   onAgain,
 }: {
   answers: Answer[];
   best: number | null;
   betDisplay: BetDisplay;
+  rankBefore: RankSnapshot | null;
   onAgain: () => void;
 }) {
   const score = answers.reduce((s, a) => s + a.grade.points, 0);
@@ -699,6 +711,7 @@ function Summary({
           {missed.length === 0 ? " No misses." : ` ${missed.length} missed.`}
           {best !== null && score >= best ? " That's your best score." : ""}
         </p>
+        <RankChange before={rankBefore} />
         {missed.length > 0 && (
           <>
             <h2 className="summary__heading">Worth another look</h2>
