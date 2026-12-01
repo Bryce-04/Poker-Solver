@@ -61,19 +61,33 @@ Mitigations: the practice table deals from many preflop spots (`preflop-pairs.js
 stops grinding one spot, and growing the deck is the real fix (out of scope here). Say this plainly in the
 docs; do not pretend the rank is a general poker rating.
 
-### 3.4 Calibrating the thresholds (do this before picking numbers)
-Write `apps/api/scripts/rank_calibration.py` to simulate players over the real deck: one who picks
-uniformly at random, one who always picks the top action, and a few noisy ones (top action with
-probability p). Use their form distributions to place Bronze and Diamond, then space the middle tiers.
-Until then every threshold in this doc is a placeholder:
+### 3.4 Calibrating the thresholds
+`apps/api/scripts/rank_calibration.py` plays simulated players over the real Drill deck (72 spots, 50-decision
+windows, 3,000 runs each) and prints the form each reaches. Results:
 
-| Tier | Form (placeholder) |
+| Simulated player | Median form (p10 to p90) |
 |---|---|
-| Bronze | below 50 |
-| Silver | 50–64 |
-| Gold | 65–77 |
-| Platinum | 78–87 |
-| Diamond | 88 and up |
+| picks any action at random | 33 (27 to 41) |
+| picks the solver's favorite 60% of the time | 74 (66 to 81) |
+| plays the solver's own mixed strategy | 82 (78 to 86) |
+| picks the solver's favorite 75% of the time | 84 (77 to 90) |
+| picks the solver's favorite 90% of the time | 94 (89 to 98) |
+| always picks the solver's favorite | 100 |
+
+The thresholds in `app/rank.py` and `lib/rank.ts` come from that, so each tier is a real skill level:
+
+| Tier | Form | Roughly |
+|---|---|---|
+| Bronze | below 45 | guessing (random play sits at 33) |
+| Silver | 45 to 59 | better than guessing |
+| Gold | 60 to 74 | the favorite about 60% of the time |
+| Platinum | 75 to 87 | the favorite about 75% of the time, or the solver's own mix |
+| Diamond | 88 and up | the favorite about 90% of the time or more |
+
+One thing this exposes: the Drill rewards picking the solver's *most frequent* action, so even a player who
+copies the solver's mixing exactly scores about 82 (Platinum). Diamond therefore means "plays the solver's
+favorite almost every time", not "plays the solver's exact mix". That is fine for an MVP, and worth saying
+honestly in the app. Re-run the script if the deck or the grading changes.
 
 ## 4. Data
 
@@ -103,7 +117,7 @@ GET  /rank               → 200 RankSnapshot
 RankSnapshot = {
   "tier": "silver" | null,              // null while placing
   "form": 62.5,                          // percent, null while placing
-  "counted": 34,                         // decisions in the window
+  "counted": 34,                         // decisions that have counted so far
   "placement": { "done": 20, "needed": 20 },
   "next": { "tier": "gold", "form_needed": 65 } | null,
   "recent_form": [58.0, 59.5, 61.0, ...] // last ~20 points, for a small trend line
