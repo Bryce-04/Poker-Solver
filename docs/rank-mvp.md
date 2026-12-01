@@ -1,0 +1,191 @@
+# MVP: Train, Drill and Rank — design
+
+Status: **proposed**, not yet agreed with the team. Ranked play is already on the team's planned list
+(`docs/decisions.md`, `TrainPage.tsx`'s "Coming soon" card), so this needs a yes from the people who
+own the Train tab (wendling, Bryce) before anything is built.
+
+Audience: anyone (or any Claude Code session) implementing it. Read this whole file and `CLAUDE.md`
+first. One PR per phase (§9).
+
+---
+
+## 1. The idea
+
+The MVP's story is: **learn it, practice it, see yourself get better**. Training (lessons), the Drill and
+a Rank are the product. The solver is the engine underneath that makes every answer trustworthy; the
+Coach explains; Solve, Ranges and Library are the tools you reach for when you want to dig deeper.
+
+The one rule that does not change: **the solver decides what is right, and the AI only explains.**
+So the rank is a measure of *decision quality against the solver*, never of chips won (chips swing too
+much, and a good decision can lose).
+
+What "winning" looks like for a first prototype:
+- a new person opens the app and, within a minute, is playing a Drill hand;
+- after ~20 decisions they have a rank, and they can see it move;
+- every miss is one tap from "why?";
+- it feels smooth on a phone: no jank, no empty screens, no dead ends.
+
+## 2. What exists today (checked against the code)
+
+| Piece | Where | What it does now |
+|---|---|---|
+| Drill grading | `apps/web/src/lib/drill.ts` `gradeAction` | Each answer is **best (1)**, **good (0.5)** or **miss (0)**. Best = the solver plays it ≥ 40% of the time or it is the top action; good = 10–40%. |
+| Drill session | `apps/web/src/pages/DrillPage.tsx` | `answers` lives only in React state. Nothing is saved except a local best score. |
+| Practice table | `apps/web/src/lib/practiceTable.ts` `applyAction` | Every decision is graded **correct / not** against the reference charts (not the solver). Not saved. |
+| Lesson progress | `apps/api/app/routes/progress.py`, `lib/progress.ts` | Per account, newest attempt wins, works offline and signed out (localStorage first, server when signed in). |
+| Navigation | `apps/web/src/lib/navigation.ts` | Five tabs: Solve, Ranges, Coach, Library, Train. On desktop `/` goes to Solve; on phones the Drill's X returns to the last tab. |
+| Rank | `TrainPage.tsx` | A greyed-out "Ranked play" card under "Coming soon". |
+
+The gap is data: nothing records individual decisions, so there is nothing to rate.
+
+## 3. Rating rules
+
+### 3.1 Scoring one decision
+- **Drill:** points 1 / 0.5 / 0 straight from `gradeAction`, weight **1.0**.
+- **Practice table:** correct = 1, not = 0, weight **0.5**. It is graded against approximate charts, not the
+  solver, so it counts for less and the UI says so ("graded against the reference charts").
+- Lessons do not count in the MVP (they are teaching, not testing).
+
+### 3.2 Turning decisions into a rank
+- **Form** = the weighted average of points over the last **50 counted decisions**, as a percentage.
+- **Placement:** under **20** counted decisions you are "Unranked", with a visible "12 of 20 to place" bar.
+- **Tiers** (placeholder thresholds, see §3.4): Bronze, Silver, Gold, Platinum, Diamond.
+- **No flicker:** you are promoted when form reaches a tier's threshold, and demoted only when it falls
+  **3 points below** it.
+- **Anti-farming:** a given spot counts once per UTC day. Repeats that day are still graded and shown, but
+  carry weight 0 for the rank.
+
+### 3.3 The honest limit
+The Drill deck is 72 spots (12 boards), so a rank partly measures how well you know *this* deck.
+Mitigations: the practice table deals from many preflop spots (`preflop-pairs.json`), the once-per-day rule
+stops grinding one spot, and growing the deck is the real fix (out of scope here). Say this plainly in the
+docs; do not pretend the rank is a general poker rating.
+
+### 3.4 Calibrating the thresholds (do this before picking numbers)
+Write `apps/api/scripts/rank_calibration.py` to simulate players over the real deck: one who picks
+uniformly at random, one who always picks the top action, and a few noisy ones (top action with
+probability p). Use their form distributions to place Bronze and Diamond, then space the middle tiers.
+Until then every threshold in this doc is a placeholder:
+
+| Tier | Form (placeholder) |
+|---|---|
+| Bronze | below 50 |
+| Silver | 50–64 |
+| Gold | 65–77 |
+| Platinum | 78–87 |
+| Diamond | 88 and up |
+
+## 4. Data
+
+### 4.1 Table `decisions` (new migration, the next number after `0004`)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid, primary key | **Made by the client**, so a retried upload is harmless (idempotent). |
+| `user_id` | uuid, not null | From the sign-in token, never from the body. Indexed with `decided_at`. |
+| `source` | text | `drill` or `table`. |
+| `spot_id` | text, ≤ 64 | The Drill spot id, or the practice-table spot key. |
+| `verdict` | text | `best`, `good` or `miss`. |
+| `points` | real | 1, 0.5 or 0. Must agree with `verdict` (the server checks). |
+| `weight` | real | What the client believed it was (1.0, 0.5, or 0 for a same-day repeat); the server recomputes. |
+| `decided_at` | bigint | Client ms. Reject more than 24 h in the future, the same rule as `progress.py`. |
+
+Cap rows per account (e.g. 2,000, like `MAX_LESSONS_PER_USER`) so one account cannot fill the table.
+Each user only ever sees their own rows. Follow the patterns in `routes/progress.py`.
+
+### 4.2 API
+
+```
+POST /rank/decisions     body: { "decisions": [ {id, source, spot_id, verdict, points, at}, ... ] }   (≤ 50)
+                         → 200 RankSnapshot        (idempotent on id; unknown ids are inserted)
+GET  /rank               → 200 RankSnapshot
+
+RankSnapshot = {
+  "tier": "silver" | null,              // null while placing
+  "form": 62.5,                          // percent, null while placing
+  "counted": 34,                         // decisions in the window
+  "placement": { "done": 20, "needed": 20 },
+  "next": { "tier": "gold", "form_needed": 65 } | null,
+  "recent_form": [58.0, 59.5, 61.0, ...] // last ~20 points, for a small trend line
+}
+```
+
+The **server** computes the rank (one source of truth). Both sides use the same formula, so:
+
+### 4.3 One formula, two languages
+Signed-out play and offline play still need a rank, so the formula exists in TypeScript
+(`apps/web/src/lib/rank.ts`) **and** Python (`apps/api/app/rank.py`). A shared fixture file of
+decision lists and expected snapshots (`apps/web/src/data/rank.fixtures.json`, like
+`handBuilder.fixtures.json`) is run by a test in each language, so they cannot drift.
+
+### 4.4 Signed out and offline
+- Decisions are written to localStorage first (per account or "guest", like `progress.ts`).
+- When signed in, they are queued and uploaded in batches. A failed upload is retried later; ids make that safe.
+- Signing in merges the guest history into the account. The banner is "Sign in to keep your rank".
+
+## 5. Screens and flow
+
+**Front door.** Train becomes the first tab and `/` opens it. Solve, Ranges, Coach and Library stay as the
+deeper tools. (Open question §10: the exact tab order.)
+
+**Train hub (top to bottom):**
+1. **Rank card**: tier badge, form, a progress bar to the next tier ("4 points to Gold"), or the placement
+   bar ("12 more decisions to place").
+2. **Up next**: the next lesson, as today.
+3. **Play the Drill**: a large button.
+4. Lessons and the practice table below.
+
+**Drill:**
+- During play: a small, quiet rank ticker that moves after each answer (no popups).
+- On a miss: the existing "Why?" row, plus one tap to ask the Coach.
+- Session summary: "Silver · 62% → 66%", the misses to review, **Play again** as the main button.
+- Promotion: a short celebratory moment (badge animation, plus the existing opt-in haptics). Demotion is
+  shown calmly and framed as "one more good session".
+
+**First run:** the first Drill starts as placement ("20 hands to find your level"), with no sign-in wall.
+
+## 6. Polish and fluidity: what "done" means
+
+The goal is a prototype that feels finished. A phase is not done until these hold:
+
+- **Speed:** the first Drill card appears instantly (the deck is local). Route changes feel instant. Nothing
+  waits on the network to show a result; the rank updates optimistically and corrects itself.
+- **Motion:** transitions 150–250 ms, one easing curve everywhere, and `prefers-reduced-motion` respected.
+- **No layout shift:** reserve space for the rank card and ticker; skeletons, never a blank gap.
+- **States:** every screen has an empty, loading and error state written in plain words, and no dead ends
+  (the Coach's "never dead-ends" rule applies everywhere).
+- **Touch:** targets ≥ 44 pt, nothing hidden behind gestures, keyboards never cover inputs.
+- **Accessibility:** rank changes announced with `aria-live`, contrast checked in every table theme, labels
+  on every control.
+- **Consistency:** one set of design tokens in `index.css`; no one-off colors.
+- **Proof:** tested on a **real iPhone and an Android phone**, not only a desktop browser, and watched with
+  3–5 first-time users. Fix what they stall on before adding anything.
+
+## 7. Where the solver comes in
+The rank is only as good as the grades. Every Drill grade comes from the solver's mix for that exact hand;
+the "why" rows and the Coach read the same data. Nothing in this design asks the solver to do new work.
+
+## 8. Out of scope for the MVP
+Chips and a bankroll, matchmaking, leaderboards, opponent types, a solver-driven 6-max table (the solver
+handles two players on one street), the "Also solve the river" checkbox, and a bigger Drill deck.
+
+## 9. Build order (one small PR each)
+
+1. **Calibration + formula:** `rank_calibration.py`, `rank.ts`, `rank.py`, shared fixtures and tests.
+2. **Storage:** the `decisions` migration, `POST /rank/decisions`, `GET /rank`, API tests (including idempotency,
+   bad points, future time, per-user isolation).
+3. **Recording:** a local decision log and upload queue; hook the Drill and the practice table into it.
+4. **UI:** rank card, Drill ticker, session summary, promotion moment, signed-out banner.
+5. **Navigation:** Train first, `/` opens Train, update the phone tab bar and sidebar and their tests.
+6. **Polish pass:** the §6 checklist, real-phone testing, user testing, fixes.
+
+Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
+
+## 10. Questions for the team
+1. Is ranked play yours to build, or should this branch own it? (It is on the planned list.)
+2. Tier names and the final thresholds, after the calibration run.
+3. Tab order: Train, Solve, Coach, Ranges, Library?
+4. Should the practice table count at 0.5, or not count until it is solver-backed?
+5. `CLAUDE.md` says the Dockerfile's CMD runs `alembic upgrade head` before starting uvicorn, so the new
+   table should migrate itself on deploy. Confirm Render builds from that Dockerfile (migration `0004` for
+   the Coach needs the same thing).
