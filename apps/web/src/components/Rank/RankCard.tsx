@@ -103,7 +103,7 @@ function Ranked({ snapshot }: { snapshot: RankSnapshot }) {
  * the Drill. Reserves its height while the account's rank loads, so the page doesn't jump.
  */
 export function RankCard() {
-  const { snapshot, loading, synced, signedIn } = useRank();
+  const { snapshot, loading, synced, signedIn, reason } = useRank();
   const openAccount = useOpenAccountSheet();
   return (
     <section className="rank-card" aria-label="Your rank" aria-busy={loading}>
@@ -136,7 +136,24 @@ export function RankCard() {
               )}
             </p>
           )}
-          {signedIn && !synced && <p className="rank-card__note">Offline: showing the hands saved on this device.</p>}
+          {signedIn && !synced && reason === "signed-out" && (
+            <p className="rank-card__note">
+              Your sign-in has expired, so this is the hands saved on this device.{" "}
+              {openAccount ? (
+                <>
+                  <button type="button" className="rank-card__link" onClick={openAccount}>
+                    Sign in again
+                  </button>{" "}
+                  to keep your rank.
+                </>
+              ) : (
+                "Sign in again from the sidebar to keep your rank."
+              )}
+            </p>
+          )}
+          {signedIn && !synced && reason !== "signed-out" && (
+            <p className="rank-card__note">Offline: showing the hands saved on this device.</p>
+          )}
         </div>
       )}
       <p className="rank-card__basis">

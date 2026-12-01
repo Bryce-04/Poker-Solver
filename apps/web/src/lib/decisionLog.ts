@@ -3,7 +3,7 @@
 // to the server (apps/api's POST /rank/decisions) in batches. Every decision has an id made here, so a
 // retried upload can never double count. Nothing in this file throws.
 
-import { fetchRank, postDecisions } from "./api";
+import { fetchRank, postDecisions, type RankResult } from "./api";
 import { rankSnapshot, type RankDecision, type RankSnapshot, type RankSource } from "./rank";
 
 const KEY = "poker-solver.rank.v1";
@@ -18,7 +18,7 @@ interface Log {
   pending: string[];
 }
 
-type Listener = (event: { kind: "record" } | { kind: "sync"; snapshot: RankSnapshot; synced: boolean }) => void;
+type Listener = (event: { kind: "record" } | ({ kind: "sync" } & SyncResult)) => void;
 const listeners = new Set<Listener>();
 
 /** Hears about every recorded decision and every finished sync (the rank card and the Drill update live). */
@@ -30,10 +30,9 @@ const emit: Listener = (event) => listeners.forEach((l) => l(event));
 
 const keyFor = (account: string | null): string => (account === null ? KEY : `${KEY}:${account}`);
 
-function readLog(account: string | null): Log {
+function parseLog(raw: string | null): Log {
+  if (!raw) return { decisions: [], pending: [] };
   try {
-    const raw = window.localStorage.getItem(keyFor(account));
-    if (!raw) return { decisions: [], pending: [] };
     const parsed = JSON.parse(raw) as Partial<Log>;
     return {
       decisions: Array.isArray(parsed.decisions) ? parsed.decisions : [],
@@ -42,6 +41,18 @@ function readLog(account: string | null): Log {
   } catch {
     return { decisions: [], pending: [] };
   }
+}
+
+function readRaw(account: string | null): string | null {
+  try {
+    return window.localStorage.getItem(keyFor(account));
+  } catch {
+    return null;
+  }
+}
+
+function readLog(account: string | null): Log {
+  return parseLog(readRaw(account));
 }
 
 function writeLog(account: string | null, log: Log): void {
@@ -78,9 +89,20 @@ export function recordDecision(account: string | null, decision: RankDecision): 
   emit({ kind: "record" });
 }
 
+// A full history (2,000 decisions) takes a couple of milliseconds to parse and score on a laptop and several
+// times that on a budget phone, and the Drill re-renders on every answer. So the result is kept until the stored
+// text changes (which also catches another tab, or anything else, writing to it).
+const rankCache = new Map<string, { raw: string | null; snapshot: RankSnapshot }>();
+
 /** The rank from what this device holds. Used while signed out, offline, or before the server answers. */
 export function localRank(account: string | null): RankSnapshot {
-  return rankSnapshot(readLog(account).decisions);
+  const raw = readRaw(account);
+  const key = keyFor(account);
+  const hit = rankCache.get(key);
+  if (hit && hit.raw === raw) return hit.snapshot;
+  const snapshot = rankSnapshot(parseLog(raw).decisions);
+  rankCache.set(key, { raw, snapshot });
+  return snapshot;
 }
 
 /** How many decisions on this device still wait to be uploaded. */
@@ -100,7 +122,7 @@ function markUploaded(account: string, ids: readonly string[]): void {
  * while signed out (the guest log) is claimed by the account on its first sync and then cleared. If the
  * server can't be reached the device's own rank is returned and the next sync uploads what's waiting.
  */
-async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+async function runSync(account: string): Promise<SyncResult> {
   // Claim the guest log: its decisions join the account's and wait to be uploaded.
   const guest = readLog(null);
   const own = readLog(account);
@@ -116,7 +138,11 @@ async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synce
   waiting = waiting.filter((id) => known.has(id)); // ids pruned from the log have nothing left to upload
   writeLog(account, { decisions, pending: waiting });
 
-  const offline = (): { snapshot: RankSnapshot; synced: boolean } => ({ snapshot: rankSnapshot(decisions), synced: false });
+  const offline = (res?: RankResult): SyncResult => ({
+    snapshot: rankSnapshot(decisions),
+    synced: false,
+    reason: res?.kind === "signed-out" ? "signed-out" : "offline",
+  });
 
   let snapshot: RankSnapshot | null = null;
   for (let i = 0; i < waiting.length; i += BATCH) {
@@ -127,7 +153,7 @@ async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synce
     } catch {
       return offline();
     }
-    if (!res || res.kind !== "ok") return offline();
+    if (!res || res.kind !== "ok") return offline(res);
     snapshot = res.snapshot;
     markUploaded(account, ids);
   }
@@ -138,7 +164,7 @@ async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synce
     } catch {
       return offline();
     }
-    if (!res || res.kind !== "ok") return offline();
+    if (!res || res.kind !== "ok") return offline(res);
     snapshot = res.snapshot;
   }
   // Everything waiting is on the server now, so the guest copy has been claimed.
@@ -150,7 +176,8 @@ async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synce
   return { snapshot, synced: true };
 }
 
-type SyncResult = { snapshot: RankSnapshot; synced: boolean };
+/** `reason` is why it did not reach the server: the connection, or a sign-in the server no longer accepts. */
+type SyncResult = { snapshot: RankSnapshot; synced: boolean; reason?: "offline" | "signed-out" };
 
 async function execute(account: string): Promise<SyncResult> {
   const result = await runSync(account);
@@ -193,7 +220,7 @@ export function syncDecisions(account: string): Promise<SyncResult> {
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** Uploads right now (cancelling a pending delayed upload): the Drill's summary wants the rank as it stands. */
-export function flushSync(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+export function flushSync(account: string): Promise<SyncResult> {
   if (timer !== null) {
     clearTimeout(timer);
     timer = null;

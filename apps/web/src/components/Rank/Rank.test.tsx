@@ -29,7 +29,7 @@ const snap = (over: Partial<RankSnapshot> = {}): RankSnapshot => ({
 const gold = snap({ tier: "gold", form: 67.5, counted: 40, placement: { done: 20, needed: 20 }, recentForm: [60, 64, 67.5] });
 
 function rank(over: Partial<RankState> = {}) {
-  vi.mocked(useRank).mockReturnValue({ snapshot: snap(), loading: false, synced: true, signedIn: false, account: null, ...over });
+  vi.mocked(useRank).mockReturnValue({ snapshot: snap(), loading: false, synced: true, reason: null, signedIn: false, account: null, ...over });
 }
 const inRouter = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
@@ -115,11 +115,30 @@ describe("RankCard", () => {
   });
 
   it("is honest when signed in but offline, and about what the rating is based on", () => {
-    rank({ snapshot: gold, signedIn: true, synced: false, account: "a@b.c" });
+    rank({ snapshot: gold, signedIn: true, synced: false, reason: "offline", account: "a@b.c" });
     inRouter(<RankCard />);
     expect(screen.getByText(/offline: showing the hands saved on this device/i)).toBeInTheDocument();
     expect(screen.getByText(/practice-table hands count half/i)).toBeInTheDocument();
     expect(screen.queryByText(/saved on this device\. sign in/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("RankCard when the server refuses the sign-in", () => {
+  it("says the sign-in expired (not 'offline') and offers to sign in again", async () => {
+    const open = vi.fn();
+    vi.mocked(useOpenAccountSheet).mockReturnValue(open);
+    rank({ snapshot: gold, signedIn: true, synced: false, reason: "signed-out", account: "a@b.c" });
+    inRouter(<RankCard />);
+    expect(screen.getByText(/your sign-in has expired/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^offline/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("points to the sidebar on desktop", () => {
+    rank({ snapshot: gold, signedIn: true, synced: false, reason: "signed-out", account: "a@b.c" });
+    inRouter(<RankCard />);
+    expect(screen.getByText(/sign in again from the sidebar/i)).toBeInTheDocument();
   });
 });
 

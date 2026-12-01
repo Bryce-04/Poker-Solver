@@ -166,6 +166,58 @@ describe("syncDecisions", () => {
   });
 });
 
+describe("localRank", () => {
+  it("gives back the same object until something changes, so a full history isn't re-scored on every render", () => {
+    record(null, 5);
+    const first = localRank(null);
+    expect(localRank(null)).toBe(first);
+    record(null, 1);
+    const second = localRank(null);
+    expect(second).not.toBe(first);
+    expect(second.counted).toBe(6);
+  });
+
+  it("notices when the stored log is changed from outside (another tab, or a cleared store)", () => {
+    record(null, 3);
+    expect(localRank(null).counted).toBe(3);
+    window.localStorage.removeItem(GUEST_KEY);
+    expect(localRank(null).counted).toBe(0);
+  });
+
+  it("keeps each account's rank separate", () => {
+    record(null, 2);
+    record(ACCOUNT, 4);
+    expect(localRank(null).counted).toBe(2);
+    expect(localRank(ACCOUNT).counted).toBe(4);
+  });
+});
+
+describe("why a sync did not reach the server", () => {
+  it("says the connection failed for a network error or a server error", async () => {
+    record(ACCOUNT, 1);
+    mockPost.mockResolvedValue({ kind: "network-error" });
+    expect(await syncDecisions(ACCOUNT)).toMatchObject({ synced: false, reason: "offline" });
+    mockPost.mockResolvedValue({ kind: "error", status: 500 });
+    expect(await syncDecisions(ACCOUNT)).toMatchObject({ synced: false, reason: "offline" });
+  });
+
+  it("says the sign-in was refused when the server answers 401, on an upload or a plain check", async () => {
+    record(ACCOUNT, 1);
+    mockPost.mockResolvedValue({ kind: "signed-out" });
+    expect(await syncDecisions(ACCOUNT)).toMatchObject({ synced: false, reason: "signed-out" });
+    window.localStorage.clear();
+    mockFetch.mockResolvedValue({ kind: "signed-out" });
+    expect(await syncDecisions(ACCOUNT)).toMatchObject({ synced: false, reason: "signed-out" });
+  });
+
+  it("keeps what is waiting, so signing in again uploads it", async () => {
+    record(ACCOUNT, 3);
+    mockPost.mockResolvedValue({ kind: "signed-out" });
+    await syncDecisions(ACCOUNT);
+    expect(pendingCount(ACCOUNT)).toBe(3);
+  });
+});
+
 describe("syncing one at a time", () => {
   it("does not upload the same waiting decisions twice when several syncs are asked for at once", async () => {
     record(ACCOUNT, 15);

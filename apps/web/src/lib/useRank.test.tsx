@@ -30,7 +30,7 @@ describe("useRank", () => {
   it("signed out: counts from this device and updates the moment a decision is recorded", () => {
     mockAuth.mockReturnValue({ status: "signed-out", email: null });
     const { result } = renderHook(() => useRank());
-    expect(result.current).toMatchObject({ loading: false, signedIn: false, synced: true });
+    expect(result.current).toMatchObject({ loading: false, signedIn: false, synced: true, reason: null });
     expect(result.current.snapshot.counted).toBe(0);
     act(() => recordDecision(null, makeDecision("drill", "spot-1", 1)));
     expect(result.current.snapshot.counted).toBe(1);
@@ -53,7 +53,15 @@ describe("useRank", () => {
     vi.mocked(postDecisions).mockResolvedValue({ kind: "network-error" });
     const { result } = renderHook(() => useRank());
     await act(async () => {});
-    expect(result.current).toMatchObject({ loading: false, synced: false });
+    expect(result.current).toMatchObject({ loading: false, synced: false, reason: "offline" });
     expect(result.current.snapshot.counted).toBe(1);
+  });
+
+  it("signed in with a sign-in the server refuses: keeps the device's count and says why", async () => {
+    mockAuth.mockReturnValue({ status: "signed-in", email: "a@b.c" });
+    vi.mocked(fetchRank).mockResolvedValue({ kind: "signed-out" });
+    const { result } = renderHook(() => useRank());
+    await act(async () => {});
+    expect(result.current).toMatchObject({ loading: false, synced: false, reason: "signed-out" });
   });
 });
