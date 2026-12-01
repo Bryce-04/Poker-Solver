@@ -150,10 +150,44 @@ async function runSync(account: string): Promise<{ snapshot: RankSnapshot; synce
   return { snapshot, synced: true };
 }
 
-export async function syncDecisions(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+type SyncResult = { snapshot: RankSnapshot; synced: boolean };
+
+async function execute(account: string): Promise<SyncResult> {
   const result = await runSync(account);
   emit({ kind: "sync", ...result });
   return result;
+}
+
+let running: Promise<SyncResult> | null = null;
+let queued: { account: string; promise: Promise<SyncResult> } | null = null;
+
+/**
+ * Syncs one at a time. A sync asked for while another is running does not start a second upload of the same
+ * waiting decisions (the screen opening, the timer and the Drill's summary can all ask at once): it waits for the
+ * running one, then runs once, which uploads only what was recorded in between and refreshes the rank. Any number
+ * of asks during one run share that single follow-up.
+ */
+export function syncDecisions(account: string): Promise<SyncResult> {
+  const start = (): Promise<SyncResult> => {
+    const p = execute(account);
+    running = p;
+    void p.finally(() => {
+      if (running === p) running = null;
+    });
+    return p;
+  };
+  if (running === null) return start();
+  if (queued === null || queued.account !== account) {
+    const entry = {
+      account,
+      promise: running.catch(() => undefined).then(() => {
+        if (queued === entry) queued = null;
+        return start();
+      }),
+    };
+    queued = entry;
+  }
+  return queued.promise;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

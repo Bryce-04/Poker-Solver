@@ -166,6 +166,41 @@ describe("syncDecisions", () => {
   });
 });
 
+describe("syncing one at a time", () => {
+  it("does not upload the same waiting decisions twice when several syncs are asked for at once", async () => {
+    record(ACCOUNT, 15);
+    const [a, b, c] = await Promise.all([syncDecisions(ACCOUNT), syncDecisions(ACCOUNT), syncDecisions(ACCOUNT)]);
+    const uploaded = mockPost.mock.calls.flatMap((call) => call[0].map((d) => d.id));
+    expect(uploaded).toHaveLength(15);
+    expect(new Set(uploaded).size).toBe(15); // every decision went up exactly once
+    expect(a.synced && b.synced && c.synced).toBe(true);
+  });
+
+  it("answers extra asks during one run with a single follow-up, which carries what was recorded meanwhile", async () => {
+    record(ACCOUNT, 2);
+    let release: (r: RankResult) => void = () => {};
+    mockPost.mockImplementationOnce(() => new Promise<RankResult>((resolve) => (release = resolve)));
+    const first = syncDecisions(ACCOUNT);
+    await Promise.resolve();
+    record(ACCOUNT, 1); // answered while the first upload is in flight
+    const second = syncDecisions(ACCOUNT);
+    const third = syncDecisions(ACCOUNT);
+    expect(third).toBe(second); // one shared follow-up, not two
+    release(ok);
+    await Promise.all([first, second, third]);
+    expect(mockPost.mock.calls.map((call) => call[0].length)).toEqual([2, 1]);
+    expect(pendingCount(ACCOUNT)).toBe(0);
+  });
+
+  it("runs again afterwards (a finished sync doesn't block the next one)", async () => {
+    record(ACCOUNT, 1);
+    await syncDecisions(ACCOUNT);
+    record(ACCOUNT, 1);
+    await syncDecisions(ACCOUNT);
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("scheduleSync", () => {
   it("turns a burst of answers into one upload", async () => {
     vi.useFakeTimers();
