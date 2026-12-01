@@ -1,6 +1,7 @@
 import { CapacitorHttp } from "@capacitor/core";
 import type { HandRange, Position, Spot } from "@poker-solver/schema";
 import { getAccessToken } from "./auth";
+import type { RankDecision, RankSnapshot, TierId } from "./rank";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -876,4 +877,88 @@ export async function getCoachUsage(): Promise<CoachUsageResult> {
   if (!res) return { kind: "network-error" };
   if (ok(res.status)) return { kind: "ok", usage: asJson(res.data) as CoachUsage };
   return { kind: "error", status: res.status };
+}
+
+// --- The rank (docs/rank-mvp.md): graded decisions go up, the account's rank comes back. ---
+
+export type RankResult =
+  | { kind: "ok"; snapshot: RankSnapshot }
+  | { kind: "signed-out" }
+  | { kind: "network-error" }
+  | { kind: "error"; status: number };
+
+const TIER_IDS: readonly string[] = ["bronze", "silver", "gold", "platinum", "diamond"];
+const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+/** The server's snake_case snapshot as the app's camelCase one, or null if it isn't the shape we expect. */
+function toSnapshot(raw: unknown): RankSnapshot | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return null;
+  const placement = r.placement as { done?: unknown; needed?: unknown } | undefined;
+  const next = r.next as { tier?: unknown; form_needed?: unknown } | null | undefined;
+  const tier = r.tier;
+  if (
+    !isNum(r.counted) ||
+    !placement ||
+    !isNum(placement.done) ||
+    !isNum(placement.needed) ||
+    !Array.isArray(r.recent_form) ||
+    !(tier === null || (typeof tier === "string" && TIER_IDS.includes(tier))) ||
+    !(r.form === null || isNum(r.form))
+  ) {
+    return null;
+  }
+  return {
+    tier: tier as TierId | null,
+    form: r.form as number | null,
+    counted: r.counted,
+    placement: { done: placement.done, needed: placement.needed },
+    next:
+      next && typeof next.tier === "string" && TIER_IDS.includes(next.tier) && isNum(next.form_needed)
+        ? { tier: next.tier as TierId, formNeeded: next.form_needed }
+        : null,
+    recentForm: (r.recent_form as unknown[]).filter(isNum),
+  };
+}
+
+async function rankRequest(path: string, method: "GET" | "POST", data?: unknown): Promise<RankResult> {
+  let res: { status: number; data: unknown };
+  try {
+    res = await CapacitorHttp.request({
+      url: `${API_BASE_URL}${path}`,
+      method,
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      ...(data === undefined ? {} : { data }),
+    });
+  } catch {
+    return { kind: "network-error" };
+  }
+  if (res.status >= 200 && res.status < 300) {
+    const snapshot = toSnapshot(asJson(res.data));
+    return snapshot ? { kind: "ok", snapshot } : { kind: "error", status: res.status };
+  }
+  if (res.status === 401) return { kind: "signed-out" };
+  return { kind: "error", status: res.status };
+}
+
+/** The signed-in user's rank, worked out by the server from every decision it holds. Never throws. */
+export function fetchRank(): Promise<RankResult> {
+  return rankRequest("/rank", "GET");
+}
+
+const verdictOf = (points: number): "best" | "good" | "miss" => (points === 1 ? "best" : points === 0.5 ? "good" : "miss");
+
+/** Uploads graded decisions (at most 50 at a time; the server ignores any id it already has) and returns the
+ * rank afterwards. Never throws. */
+export function postDecisions(decisions: readonly RankDecision[]): Promise<RankResult> {
+  return rankRequest("/rank/decisions", "POST", {
+    decisions: decisions.map((d) => ({
+      id: d.id,
+      source: d.source,
+      spot_id: d.spotId,
+      verdict: verdictOf(d.points),
+      points: d.points,
+      at: d.at,
+    })),
+  });
 }

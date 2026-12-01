@@ -28,6 +28,7 @@ import {
 } from "../lib/drillTheme";
 import { readBetDisplay, readHaptics, writeBetDisplay, writeHaptics } from "../lib/drillSettings";
 import { haptic } from "../lib/haptics";
+import { useRecordDecision } from "../lib/useRecordDecision";
 import { drillCoachContext, suggestedQuestions } from "../lib/coach";
 import { CoachChat } from "../components/CoachChat/CoachChat";
 import "./DrillPage.css";
@@ -437,6 +438,7 @@ function Playing({
   onFinish: (all: Answer[]) => void;
 }) {
   const [index, setIndex] = useState(0);
+  const record = useRecordDecision();
 
   const spot = cards[index];
   const answer = answers.length > index ? answers[index] : null;
@@ -446,9 +448,10 @@ function Playing({
       if (answer) return;
       const grade = gradeAction(spot, action);
       haptic(grade.verdict);
+      record("drill", spot.id, grade.points); // the rank counts every graded answer (docs/rank-mvp.md)
       onAnswer({ spot, chosen: action, grade });
     },
-    [spot, answer, onAnswer],
+    [spot, answer, onAnswer, record],
   );
 
   const next = useCallback(() => {

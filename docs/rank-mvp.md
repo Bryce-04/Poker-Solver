@@ -185,10 +185,10 @@ handles two players on one street), the "Also solve the river" checkbox, and a b
 
 ## 9. Build order (one small PR each)
 
-1. **Calibration + formula:** `rank_calibration.py`, `rank.ts`, `rank.py`, shared fixtures and tests.
-2. **Storage:** the `decisions` migration, `POST /rank/decisions`, `GET /rank`, API tests (including idempotency,
+1. **Calibration + formula (built):** `rank_calibration.py`, `rank.ts`, `rank.py`, shared fixtures and tests.
+2. **Storage (built):** the `decisions` migration, `POST /rank/decisions`, `GET /rank`, API tests (including idempotency,
    bad points, future time, per-user isolation).
-3. **Recording:** a local decision log and upload queue; hook the Drill and the practice table into it.
+3. **Recording (built):** `lib/decisionLog.ts` keeps every graded decision on the device (per account, or a guest log the account claims at its first sync) and uploads in batches of 50, marking each batch done as it lands; `lib/useRecordDecision.ts` is called by the Drill and the practice table. A failed upload keeps everything waiting for the next sync.
 4. **UI:** rank card, Drill ticker, session summary, promotion moment, signed-out banner.
 5. **Navigation:** Train first, `/` opens Train, update the phone tab bar and sidebar and their tests.
 6. **Polish pass:** the §6 checklist, real-phone testing, user testing, fixes.

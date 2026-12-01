@@ -1,0 +1,151 @@
+// Where graded decisions live (docs/rank-mvp.md 4.4). Always in this browser first, so the rank works
+// offline and signed out, per account so two people on one device don't mix; and, when signed in, uploaded
+// to the server (apps/api's POST /rank/decisions) in batches. Every decision has an id made here, so a
+// retried upload can never double count. Nothing in this file throws.
+
+import { fetchRank, postDecisions } from "./api";
+import { rankSnapshot, type RankDecision, type RankSnapshot, type RankSource } from "./rank";
+
+const KEY = "poker-solver.rank.v1";
+/** The server keeps this many per account, so there is no point keeping more here. */
+export const MAX_LOGGED = 2000;
+/** The server's limit for one upload. */
+export const BATCH = 50;
+
+interface Log {
+  decisions: RankDecision[];
+  /** Ids not yet confirmed uploaded, oldest first. */
+  pending: string[];
+}
+
+const keyFor = (account: string | null): string => (account === null ? KEY : `${KEY}:${account}`);
+
+function readLog(account: string | null): Log {
+  try {
+    const raw = window.localStorage.getItem(keyFor(account));
+    if (!raw) return { decisions: [], pending: [] };
+    const parsed = JSON.parse(raw) as Partial<Log>;
+    return {
+      decisions: Array.isArray(parsed.decisions) ? parsed.decisions : [],
+      pending: Array.isArray(parsed.pending) ? parsed.pending : [],
+    };
+  } catch {
+    return { decisions: [], pending: [] };
+  }
+}
+
+function writeLog(account: string | null, log: Log): void {
+  try {
+    window.localStorage.setItem(keyFor(account), JSON.stringify(log));
+  } catch {
+    // Storage blocked or full: this device just doesn't remember it (it still reaches the server if signed in).
+  }
+}
+
+function newId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  // Old WebViews: a UUID-shaped id from random numbers (collision-safe enough for one account).
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+/** Builds a decision stamped now, with a fresh id. `points` is 1 (best), 0.5 (good) or 0 (miss). */
+export function makeDecision(source: RankSource, spotId: string, points: number, now: number = Date.now()): RankDecision {
+  return { id: newId(), source, spotId, points, at: now };
+}
+
+/** Remembers a graded decision on this device, and marks it to be uploaded. */
+export function recordDecision(account: string | null, decision: RankDecision): void {
+  const log = readLog(account);
+  if (log.decisions.some((d) => d.id === decision.id)) return;
+  const decisions = [...log.decisions, decision];
+  const dropped = decisions.length > MAX_LOGGED ? decisions.splice(0, decisions.length - MAX_LOGGED) : [];
+  const gone = new Set(dropped.map((d) => d.id));
+  writeLog(account, { decisions, pending: [...log.pending, decision.id].filter((id) => !gone.has(id)) });
+}
+
+/** The rank from what this device holds. Used while signed out, offline, or before the server answers. */
+export function localRank(account: string | null): RankSnapshot {
+  return rankSnapshot(readLog(account).decisions);
+}
+
+/** How many decisions on this device still wait to be uploaded. */
+export function pendingCount(account: string | null): number {
+  return readLog(account).pending.length;
+}
+
+/** Takes these ids off the waiting list, against what is stored now (so a decision made meanwhile is kept). */
+function markUploaded(account: string, ids: readonly string[]): void {
+  const done = new Set(ids);
+  const latest = readLog(account);
+  writeLog(account, { decisions: latest.decisions, pending: latest.pending.filter((id) => !done.has(id)) });
+}
+
+/**
+ * Brings this device and the account's server copy into agreement, and returns the rank. Anything played
+ * while signed out (the guest log) is claimed by the account on its first sync and then cleared. If the
+ * server can't be reached the device's own rank is returned and the next sync uploads what's waiting.
+ */
+export async function syncDecisions(account: string): Promise<{ snapshot: RankSnapshot; synced: boolean }> {
+  // Claim the guest log: its decisions join the account's and wait to be uploaded.
+  const guest = readLog(null);
+  const own = readLog(account);
+  let decisions = own.decisions;
+  let waiting = own.pending;
+  if (guest.decisions.length > 0) {
+    const have = new Set(own.decisions.map((d) => d.id));
+    const fresh = guest.decisions.filter((d) => !have.has(d.id));
+    decisions = [...own.decisions, ...fresh].sort((a, b) => a.at - b.at).slice(-MAX_LOGGED);
+    waiting = [...new Set([...own.pending, ...guest.pending, ...fresh.map((d) => d.id)])];
+  }
+  const known = new Map(decisions.map((d) => [d.id, d]));
+  waiting = waiting.filter((id) => known.has(id)); // ids pruned from the log have nothing left to upload
+  writeLog(account, { decisions, pending: waiting });
+
+  const offline = (): { snapshot: RankSnapshot; synced: boolean } => ({ snapshot: rankSnapshot(decisions), synced: false });
+
+  let snapshot: RankSnapshot | null = null;
+  for (let i = 0; i < waiting.length; i += BATCH) {
+    const ids = waiting.slice(i, i + BATCH);
+    let res;
+    try {
+      res = await postDecisions(ids.map((id) => known.get(id) as RankDecision));
+    } catch {
+      return offline();
+    }
+    if (!res || res.kind !== "ok") return offline();
+    snapshot = res.snapshot;
+    markUploaded(account, ids);
+  }
+  if (snapshot === null) {
+    let res;
+    try {
+      res = await fetchRank();
+    } catch {
+      return offline();
+    }
+    if (!res || res.kind !== "ok") return offline();
+    snapshot = res.snapshot;
+  }
+  // Everything waiting is on the server now, so the guest copy has been claimed.
+  try {
+    window.localStorage.removeItem(keyFor(null));
+  } catch {
+    // ignore
+  }
+  return { snapshot, synced: true };
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Uploads soon, once a burst of answers has settled (so a 15-hand Drill session is a few requests, not 15). */
+export function scheduleSync(account: string, delayMs = 1500): void {
+  if (timer !== null) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    void syncDecisions(account);
+  }, delayMs);
+}

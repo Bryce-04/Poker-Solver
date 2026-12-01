@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
+import { localRank, pendingCount } from "../lib/decisionLog";
 import { DrillPage } from "./DrillPage";
 
 function open() {
@@ -179,5 +180,22 @@ describe("DrillPage settings", () => {
     localStorage.setItem("drill.theme", "hotpink");
     const again = openPage();
     expect(again.container.querySelector(".game")!.getAttribute("data-theme")).toBe("purple");
+  });
+
+  it("records every answer for the rank, with the spot's id and the grade's points", () => {
+    open();
+    play();
+    expect(pendingCount(null)).toBe(0);
+    answerFirst();
+    expect(pendingCount(null)).toBe(1);
+    const log = JSON.parse(localStorage.getItem("poker-solver.rank.v1") as string);
+    expect(log.decisions[0].source).toBe("drill");
+    expect([0, 0.5, 1]).toContain(log.decisions[0].points);
+    expect(log.decisions[0].spotId).toMatch(/^[A-Za-z0-9_.:|/-]{1,64}$/);
+    // Moving on and answering again records a second one, not a duplicate of the first.
+    fireEvent.keyDown(window, { key: " " });
+    answerFirst();
+    expect(pendingCount(null)).toBe(2);
+    expect(localRank(null).counted).toBe(2);
   });
 });
