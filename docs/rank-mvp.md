@@ -190,7 +190,7 @@ handles two players on one street), the "Also solve the river" checkbox, and a b
    bad points, future time, per-user isolation).
 3. **Recording (built):** `lib/decisionLog.ts` keeps every graded decision on the device (per account, or a guest log the account claims at its first sync) and uploads in batches of 50, marking each batch done as it lands; `lib/useRecordDecision.ts` is called by the Drill and the practice table. A failed upload keeps everything waiting for the next sync.
 4. **UI (built, except the in-play ticker):** `components/Rank/` has the badge (a shield per tier, one pip per step), the Train hub's rank card, the Drill start screen's chip, and the Drill summary's "what this session did" (promotion and placement are celebrated, a demotion is calm). `lib/useRank.ts` keeps it live (device count signed out, the server's rank signed in, a placeholder while it loads); `lib/rankView.ts` holds the wording and arithmetic. **Not built: the quiet in-play ticker.** A signed-in player's true rank needs the server, so a number that moves after every answer would be a guess that the summary then corrects; the summary and start chip carry the story instead. Revisit once there is real play to look at.
-5. **Navigation:** Train first, `/` opens Train, update the phone tab bar and sidebar and their tests.
+5. **Navigation (built):** the order is Train, Solve, Coach, Ranges, Library on the phone tab bar and the desktop sidebar (both render from `lib/navigation.ts`), and `/` opens Train on both layouts; the Drill's X, which goes to `/`, returns to the last tab (Train until another has been visited). The Train subtitle and page description now mention the Drill and the rank.
 6. **Polish pass:** the §6 checklist, real-phone testing, user testing, fixes.
 
 Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
@@ -198,7 +198,7 @@ Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
 ## 10. Questions for the team
 1. Is ranked play yours to build, or should this branch own it? (It is on the planned list.)
 2. Tier names and the final thresholds, after the calibration run.
-3. Tab order: Train, Solve, Coach, Ranges, Library?
+3. Tab order: Train, Solve, Coach, Ranges, Library (built this way; easy to change in `lib/navigation.ts`).
 4. Should the practice table count at 0.5, or not count until it is solver-backed?
 5. `CLAUDE.md` says the Dockerfile's CMD runs `alembic upgrade head` before starting uvicorn, so the new
    table should migrate itself on deploy. Confirm Render builds from that Dockerfile (migration `0004` for

@@ -285,7 +285,7 @@ table `decisions` (migration `0005`, keyed by user and a client-made id so retri
 `POST /rank/decisions` and `GET /rank` (`app/routes/rank.py`); the server computes the rank on every read. The app
 records on the device first (`lib/decisionLog.ts`: a guest log the account claims at its first sync, batches of 50,
 each marked done as it lands), via `lib/useRecordDecision.ts` from `DrillPage` and `PracticeTable`; the UI is
-`components/Rank/` and `lib/useRank.ts`. Not done: Train as the first tab (phase 5) and the polish pass (phase 6).
+`components/Rank/` and `lib/useRank.ts`. Train is the first tab and `/` opens it (`lib/navigation.ts`). Not done: the polish pass (phase 6).
 
 **Coach chat (2026-11-05)**: `POST /coach/chat` streams the same grounded coach (SSE `delta` /
 `done` / `fallback` / `error` events; on any failure before the first word the reply is the app's own

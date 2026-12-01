@@ -131,7 +131,7 @@ function useTabMemory(enabled: boolean) {
   const tab = tabFor(pathname);
   const [memory, setMemory] = useState<{ paths: Partial<Record<NavId, string>>; lastTab: NavId }>({
     paths: {},
-    lastTab: "solve",
+    lastTab: "train",
   });
   const scrolls = useRef<Partial<Record<NavId, number>>>({});
 
@@ -158,7 +158,7 @@ function useTabMemory(enabled: boolean) {
     window.scrollTo(0, scrolls.current[tab] ?? 0);
   }, [enabled, tab]);
 
-  return { paths, lastPath: paths[lastTab] ?? "/solve" };
+  return { paths, lastPath: paths[lastTab] ?? "/train" };
 }
 
 /**
@@ -217,7 +217,7 @@ function Shell() {
             <main className={mainClass}>
               <ErrorBoundary>
                 <Routes>
-                  <Route path="/" element={<Navigate to={isDesktop ? "/solve" : lastPath} replace />} />
+                  <Route path="/" element={<Navigate to={isDesktop ? "/train" : lastPath} replace />} />
                   {/* Rendered by SolveKeepAlive below, so it can outlive a tab switch. */}
                   <Route path="/solve" element={null} />
                   <Route path="/ranges" element={<RangesPage />} />
