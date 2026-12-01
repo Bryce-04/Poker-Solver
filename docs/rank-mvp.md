@@ -1,8 +1,10 @@
 # MVP: Train, Drill and Rank — design
 
-Status: **proposed**, not yet agreed with the team. Ranked play is already on the team's planned list
-(`docs/decisions.md`, `TrainPage.tsx`'s "Coming soon" card), so this needs a yes from the people who
-own the Train tab (wendling, Bryce) before anything is built.
+Status: **proposed and built, not merged**. Phases 1 to 5 and the parts of phase 6 that need no phone or
+people are done on branch `rank-mvp-design` (`pnpm check:web` passes; see §11 for what was verified and what was
+not). The team has **not agreed to it yet**: ranked play was already on their planned list
+(`docs/decisions.md`), so it needs a yes from the people who own the Train tab (wendling, Bryce) before it
+merges. It is on its own branch, so going back to `main` costs nothing.
 
 Audience: anyone (or any Claude Code session) implementing it. Read this whole file and `CLAUDE.md`
 first. One PR per phase (§9).
@@ -25,7 +27,7 @@ What "winning" looks like for a first prototype:
 - every miss is one tap from "why?";
 - it feels smooth on a phone: no jank, no empty screens, no dead ends.
 
-## 2. What exists today (checked against the code)
+## 2. What existed when this was written (checked against the code, 2026-12-01)
 
 | Piece | Where | What it does now |
 |---|---|---|
@@ -33,10 +35,10 @@ What "winning" looks like for a first prototype:
 | Drill session | `apps/web/src/pages/DrillPage.tsx` | `answers` lives only in React state. Nothing is saved except a local best score. |
 | Practice table | `apps/web/src/lib/practiceTable.ts` `applyAction` | Every decision is graded **correct / not** against the reference charts (not the solver). Not saved. |
 | Lesson progress | `apps/api/app/routes/progress.py`, `lib/progress.ts` | Per account, newest attempt wins, works offline and signed out (localStorage first, server when signed in). |
-| Navigation | `apps/web/src/lib/navigation.ts` | Five tabs: Solve, Ranges, Coach, Library, Train. On desktop `/` goes to Solve; on phones the Drill's X returns to the last tab. |
-| Rank | `TrainPage.tsx` | A greyed-out "Ranked play" card under "Coming soon". |
+| Navigation | `apps/web/src/lib/navigation.ts` | Five tabs: Solve, Ranges, Coach, Library, Train. On desktop `/` went to Solve; on phones the Drill's X returned to the last tab. **Changed in phase 5.** |
+| Rank | `TrainPage.tsx` | A greyed-out "Ranked play" card under "Coming soon". **Replaced by the rank card in phase 4.** |
 
-The gap is data: nothing records individual decisions, so there is nothing to rate.
+The gap was data: nothing recorded individual decisions, so there was nothing to rate. Phases 2 and 3 added it.
 
 ## 3. Rating rules
 
@@ -183,7 +185,7 @@ the "why" rows and the Coach read the same data. Nothing in this design asks the
 Chips and a bankroll, matchmaking, leaderboards, opponent types, a solver-driven 6-max table (the solver
 handles two players on one street), the "Also solve the river" checkbox, and a bigger Drill deck.
 
-## 9. Build order (one small PR each)
+## 9. Build order (status: 1 to 5 built, 6 started)
 
 1. **Calibration + formula (built):** `rank_calibration.py`, `rank.ts`, `rank.py`, shared fixtures and tests.
 2. **Storage (built):** the `decisions` migration, `POST /rank/decisions`, `GET /rank`, API tests (including idempotency,
@@ -200,7 +202,7 @@ handles two players on one street), the "Also solve the river" checkbox, and a b
 
 Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
 
-## 10. Questions for the team
+## 10. Questions for the team (all still open: the team has not seen this)
 1. Is ranked play yours to build, or should this branch own it? (It is on the planned list.)
 2. Tier names and the final thresholds, after the calibration run.
 3. Tab order: Train, Solve, Coach, Ranges, Library (built this way; easy to change in `lib/navigation.ts`).
@@ -208,3 +210,30 @@ Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
 5. `CLAUDE.md` says the Dockerfile's CMD runs `alembic upgrade head` before starting uvicorn, so the new
    table should migrate itself on deploy. Confirm Render builds from that Dockerfile (migration `0004` for
    the Coach needs the same thing).
+
+## 11. What was verified, and what was not
+
+**Verified**
+- `pnpm check:web` (lint, tests, build): 656 web tests pass, no lint warnings from the rank files.
+- 40 Python tests for the formula (`tests/test_rank.py`) and the route (`tests/test_rank_route.py`); `alembic check` is
+  clean and migration `0005` goes up, down and up again. Run against a local Postgres, never Supabase.
+- The formula agrees across both languages on all 13 shared cases, and the expected answers were checked by hand.
+- An 18-check run in Chrome against the real API and a local database, with a stand-in for Supabase's public keys,
+  so no real account was involved: a new account, a second device on the same account, signing in after playing
+  signed out (the guest hands moved to the account), the network dropping and coming back, and a rejected sign-in.
+  Each check read the database directly. It found one real bug (duplicate uploads), now fixed and covered by tests
+  that fail on the old code.
+- Looked at in light and dark, at 320 and 390px phones and on desktop, with the keyboard, and with no console errors.
+
+**Not verified**
+- A real iPhone or Android phone: the status bar and safe areas, the keyboard over inputs, haptics, scroll and
+  animation feel, the iOS app build.
+- Anyone using it for the first time.
+- The full API test suite in CI. Locally 38 solve and saved-spot tests fail, exactly as they do on plain `main`
+  (a local Python setup problem, not this branch), so CI is the real check once this is pushed.
+- The in-play ticker was left out on purpose (a signed-in player's true rank needs the server).
+
+**Known limits**
+- The deck is 72 spots, so the rank partly measures knowing this deck (§3.3). Growing it is the real fix.
+- Diamond means "plays the solver's favorite almost every time", not "plays the solver's exact mix" (§3.4).
+- A signed-out player sees two "Sign in" buttons on the Train screen (the top bar's and the rank card's).

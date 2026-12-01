@@ -6,6 +6,58 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-01 — Rank: a rating of decision quality, with Train as the front door
+
+Status: **proposed** (built on branch `rank-mvp-design`, not merged). Spec: `docs/rank-mvp.md`.
+
+**What.** The product's centre is now learn, practice, rank: Train opens first, the Drill and the 6-max
+practice table feed a rank, and the solver stays underneath as the thing that grades. The rank is a rating of
+*decision quality against the solver*, never of chips won (chips swing too much, and a good decision can lose).
+- **The rule.** Every graded Drill answer (best 1, good 0.5, miss 0) and practice-table decision (right 1, wrong 0,
+  at **half weight**, because it is graded against the approximate charts and not the solver) is a decision.
+  Form is the weighted average of the last 50 counted decisions. 20 counted decisions place you. Five tiers
+  (Bronze, Silver, Gold, Platinum, Diamond), promoted the moment form reaches a floor and demoted only 3 points
+  below it. A spot counts once per UTC day, so grinding one spot does nothing.
+- **Where it lives.** The formula is in two languages that must change together, `apps/api/app/rank.py` and
+  `apps/web/src/lib/rank.ts`, held together by 13 shared cases (`apps/web/src/data/rank.fixtures.json`) that both
+  test suites run. Storage is table `decisions` (migration `0005`) behind `POST /rank/decisions` and `GET /rank`.
+  The server computes the rank from every stored decision on each read, so changing the formula needs no migration.
+- **On the device first.** Decisions are written to localStorage at once (`lib/decisionLog.ts`), so the rank works
+  signed out and offline; signed in, they upload in batches of 50. What was played signed out is claimed by the
+  account at its first sync.
+- **The UI.** A rank card at the top of Train, a chip on the Drill's start screen, and a "what this session did"
+  panel on the Drill's summary (a first placement or promotion is celebrated, a demotion is calm).
+- **Navigation.** Train is the first tab and `/` opens it, on phones and desktop: Train, Solve, Coach, Ranges,
+  Library. The Drill's X returns to the last tab.
+
+**Choices.**
+- **Thresholds come from data, not guesses.** `apps/api/scripts/rank_calibration.py` plays simulated players over
+  the real 72-spot deck: a random player lands near 33, one who picks the solver's favorite 60% of the time near 74,
+  75% near 84, 90% near 94, always near 100. Floors: 45 / 60 / 75 / 88. Re-run it if the deck or the grading changes.
+- **An honest limit this exposed.** The Drill rewards picking the solver's *most frequent* action, so a player who
+  copies the solver's own mixing exactly scores only about 82 (Platinum). Diamond means "plays the solver's favorite
+  almost every time". The deck is also only 72 spots, so the rank partly measures knowing this deck. Both are said
+  plainly in `docs/rank-mvp.md` §3.
+- **The server's `(user, id)` key.** The client makes each decision's id, so a retried upload can't double count, and
+  one account's ids can never collide with another's.
+- **Syncs run one at a time.** An end-to-end run found a 15-hand session uploading the same 15 decisions four times
+  (the screen opening, a timer and the summary each started a sync). The server ignored the repeats, but now at most
+  one sync runs and one follow-up is queued.
+- **Left out on purpose:** the quiet in-play ticker (a signed-in player's true rank needs the server, so a number that
+  moves after every answer would be a guess the summary then corrects), chips, matchmaking, leaderboards, and the
+  river checkbox.
+
+**Verified.** `pnpm check:web` (lint, 656 tests, build). 40 Python tests for the formula and the route, and `alembic
+check` plus up, down and up again for `0005`, against a local Postgres (never Supabase). An 18-check run in Chrome
+against the real API and a local database, with a stand-in for Supabase's public keys: a new account, a second
+device, signing in after playing signed out, the network dropping and recovering, and a rejected sign-in. Looked at
+in light and dark, at 320 and 390px and on desktop.
+
+**Not done.** A real iPhone and Android phone (status bar, safe areas, keyboard over inputs, haptics, feel), and
+watching 3 to 5 first-time users. The team has not seen this: ranked play was already on their planned list.
+
+---
+
 ## 2026-11-06 — The Coach page, Phase 6: conversations in the Library
 
 Status: **proposed**. Spec: `docs/coach.md` §10.
