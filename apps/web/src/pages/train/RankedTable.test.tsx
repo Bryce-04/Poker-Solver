@@ -36,6 +36,7 @@ vi.mock("../../lib/mobileShell", () => ({ useOpenAccountSheet: vi.fn(() => null)
 
 const ACCOUNT = "a@b.c";
 const snap = (over: Partial<RankSnapshot> = {}): RankSnapshot => ({
+  track: "ranked",
   tier: null,
   form: null,
   counted: 0,
@@ -45,7 +46,7 @@ const snap = (over: Partial<RankSnapshot> = {}): RankSnapshot => ({
   ...over,
 });
 const ranked = (over: Partial<RankSnapshot> = {}) =>
-  snap({ tier: "silver", form: 52, counted: 40, placement: { done: 20, needed: 20 }, next: { tier: "gold", formNeeded: 60 }, ...over });
+  snap({ tier: "silver", form: 58, counted: 40, placement: { done: 20, needed: 20 }, next: { tier: "gold", formNeeded: 68 }, ...over });
 
 /** Fifteen real spots from the shared pool: five of each of the first three kinds, so every kind of table is drawn. */
 const SPOTS = (() => {
@@ -78,8 +79,6 @@ const graded = (answers: readonly RankedAnswer[], over: Partial<RankedSubmit> = 
     results,
     correct: results.filter((r) => r.correct).length,
     total: results.length,
-    rankBefore: snap({ counted: 5, placement: { done: 5, needed: 20 } }),
-    rankAfter: snap({ counted: 20, placement: { done: 15, needed: 20 } }),
     rankedBefore: snap(),
     rankedAfter: snap({ counted: 15, placement: { done: 15, needed: 20 } }),
     ...over,
@@ -144,8 +143,8 @@ describe("the start screen", () => {
 
   it("states the rules and your Ranked rating, and says how much of today is used", async () => {
     open();
-    expect(await screen.findByText(/silver · 52%/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 points to gold/i)).toBeInTheDocument();
+    expect(await screen.findByText(/silver · 58%/i)).toBeInTheDocument();
+    expect(screen.getByText(/10 points to gold/i)).toBeInTheDocument(); // to the ranked Gold floor (68)
     expect(screen.getByText(/15 seconds/i)).toBeInTheDocument();
     expect(screen.getByText(/no answers until the end/i)).toBeInTheDocument();
     expect(screen.getByText(/2 of 10 sets today/i)).toBeInTheDocument();
@@ -291,7 +290,7 @@ describe("the shot clock", () => {
 });
 
 describe("sending the set", () => {
-  it("sends every answer in order, then shows the score, your rank change and the Ranked rating", async () => {
+  it("sends every answer in order, then shows the score and what the set did to your Ranked rating", async () => {
     await startSet();
     answerAll();
     await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
@@ -300,10 +299,10 @@ describe("sending the set", () => {
     expect(sent).toHaveLength(15);
     expect(sent.map((a) => a.spot)).toEqual([...Array(15).keys()]);
     expect(await screen.findByText(/^of 15$/)).toBeInTheDocument();
-    // The rank change comes from the result itself (nothing is synced for it).
-    expect(within(screen.getByRole("region", { name: "Your rank" })).getByText(/placement: 15 of 20/i)).toBeInTheDocument();
-    // One clear line for the Ranked rating (the personal rank change is the panel above it, so nothing is said twice).
-    expect(screen.getByLabelText(/ranked rating/i).textContent).toMatch(/Ranked rating:\s*15 of 20 ranked hands to place$/);
+    // The rating change comes from the result itself (nothing is synced for it), and is said once.
+    const panel = screen.getByRole("region", { name: "Ranked rating" });
+    expect(within(panel).getByText(/placement: 15 of 20/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/placement: 15 of 20/i)).toHaveLength(1);
     expect(readHeld(ACCOUNT, "set-1")).toEqual([]); // cleared once the server has it
   });
 
@@ -401,8 +400,8 @@ describe("the review", () => {
     mockSubmit.mockImplementation(async (_id, answers) => ({
       kind: "ok",
       value: graded(answers, {
-        rankBefore: ranked({ tier: "silver", form: 58, counted: 40 }),
-        rankAfter: ranked({ tier: "gold", form: 61, counted: 55, next: { tier: "platinum", formNeeded: 75 } }),
+        rankedBefore: ranked({ tier: "silver", form: 58, counted: 40 }),
+        rankedAfter: ranked({ tier: "gold", form: 70, counted: 55, next: { tier: "platinum", formNeeded: 80 } }),
       }),
     }));
     await startSet();

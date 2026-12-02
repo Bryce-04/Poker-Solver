@@ -73,7 +73,7 @@ describe("Train hub", () => {
       expect(screen.getByRole("button", { name: new RegExp(lesson.title, "i") })).toBeInTheDocument();
     }
     expect(screen.getByRole("link", { name: /^drill/i }).getAttribute("href")).toBe("/drill");
-    expect(screen.getByRole("region", { name: /your rank/i })).toBeInTheDocument(); // ranked play is real now
+    expect(screen.getByRole("region", { name: /your ratings/i })).toBeInTheDocument(); // ranked play is real now
     expect(screen.queryByText(/ranked play/i)).not.toBeInTheDocument(); // ...so it is no longer "coming soon"
     expect(screen.getByText(/playing different opponents/i)).toBeInTheDocument();
   });

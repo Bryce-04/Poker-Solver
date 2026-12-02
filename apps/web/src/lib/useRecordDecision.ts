@@ -1,10 +1,11 @@
 import { useCallback } from "react";
 import { useAuth } from "./auth";
 import { makeDecision, recordDecision, scheduleSync } from "./decisionLog";
-import type { RankSource } from "./rank";
-
-/** What the app may record itself. Ranked decisions are written by the server when it grades a set. */
-export type RecordableSource = Exclude<RankSource, "ranked">;
+/**
+ * What the app may record itself: Drill-style decisions, graded in the app against the solver. Ranked decisions are written
+ * by the server when it grades a set, and the practice table's preflop hands are not rated at all.
+ */
+export type RecordableSource = "drill";
 
 /**
  * Returns a function that records one graded decision for the rank: on this device at once, and, when

@@ -32,7 +32,6 @@ import {
 } from "../../lib/rankedClock";
 import { clearHeld, readHeld, readRelaxed, saveHeld, writeRelaxed } from "../../lib/rankedHeld";
 import { placingLeft, tierProgress } from "../../lib/rankView";
-import type { RankSnapshot } from "../../lib/rank";
 import { RankedReview } from "./RankedReview";
 import { Felt } from "./tableParts";
 import "../TrainPage.css";
@@ -493,12 +492,6 @@ function Submitting({
   );
 }
 
-/** The Ranked rating in one line: your tier and form, or how far through placing you are. */
-function ratedLine(rating: RankSnapshot): string {
-  const p = tierProgress(rating);
-  return p ? `${p.label} · ${p.form}%` : `${rating.placement.done} of ${rating.placement.needed} ranked hands to place`;
-}
-
 // --- the result and the review -----------------------------------------------------------------------
 
 function Result({ set, submit, onAgain, onExit }: { set: RankedSet; submit: RankedSubmit; onAgain: () => void; onExit: () => void }) {
@@ -520,10 +513,7 @@ function Result({ set, submit, onAgain, onExit }: { set: RankedSet; submit: Rank
           : `${submit.total - submit.correct} ${submit.total - submit.correct === 1 ? "hand" : "hands"} to review below.`}
       </p>
 
-      <RankChange before={submit.rankBefore} after={submit.rankAfter} />
-      <p className="train__hint rk-rated" aria-label="Ranked rating">
-        <strong>Ranked rating:</strong> {ratedLine(submit.rankedAfter)}
-      </p>
+      <RankChange before={submit.rankedBefore} after={submit.rankedAfter} />
 
       <div className="train__actions">
         <button type="button" className="train__primary" onClick={onAgain}>

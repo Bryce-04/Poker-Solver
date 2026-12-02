@@ -9,6 +9,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 const snap = (over: Record<string, unknown> = {}) => ({
+  track: "ranked",
   tier: "silver",
   form: 52.5,
   counted: 31,
@@ -34,8 +35,6 @@ const wireSubmit = {
   ],
   correct: 1,
   total: 2,
-  rank_before: snap({ counted: 29 }),
-  rank_after: snap(),
   ranked_before: snap({ tier: null, form: null, counted: 0, next: null, recent_form: [] }),
   ranked_after: snap({ counted: 2 }),
 };
@@ -111,7 +110,7 @@ describe("getRankedSet", () => {
 });
 
 describe("submitRankedSet", () => {
-  it("sends the answers (a timeout as null) and returns the graded result with both ranks", async () => {
+  it("sends the answers (a timeout as null) and returns the graded result with the Ranked rating before and after", async () => {
     requestMock.mockResolvedValue({ status: 200, data: wireSubmit });
     const answers = [
       { spot: 0, action: "fold", ms: 1200 },
@@ -125,8 +124,7 @@ describe("submitRankedSet", () => {
     if (res.kind !== "ok") return;
     expect(res.value.results[1]).toEqual({ spot: 1, action: null, correct: false, best: "call" });
     expect(res.value.correct).toBe(1);
-    expect(res.value.rankBefore.counted).toBe(29);
-    expect(res.value.rankAfter.tier).toBe("silver");
+    expect("rankBefore" in res.value || "rankAfter" in res.value).toBe(false); // there is no blended rank any more
     expect(res.value.rankedBefore.tier).toBeNull();
     expect(res.value.rankedAfter.counted).toBe(2);
   });
@@ -137,7 +135,7 @@ describe("submitRankedSet", () => {
   });
 
   it("refuses a result that isn't the shape it expects", async () => {
-    for (const data of [{}, { ...wireSubmit, results: [{ spot: 0 }] }, { ...wireSubmit, rank_after: { tier: "mythic" } }]) {
+    for (const data of [{}, { ...wireSubmit, results: [{ spot: 0 }] }, { ...wireSubmit, ranked_after: { tier: "mythic" } }]) {
       requestMock.mockResolvedValue({ status: 200, data });
       expect((await submitRankedSet("set-1", [])).kind).toBe("error");
     }

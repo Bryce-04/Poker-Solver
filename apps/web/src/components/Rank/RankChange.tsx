@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { flushSync, localRank } from "../../lib/decisionLog";
+import { flushSync, localRatings } from "../../lib/decisionLog";
 import { haptic } from "../../lib/haptics";
-import type { RankSnapshot } from "../../lib/rank";
-import { changeText, currentChange, describeChange, tierProgress } from "../../lib/rankView";
+import type { RankSnapshot, Ratings } from "../../lib/rank";
+import { TRACK_LABEL, changeText, currentChange, describeChange, tierProgress } from "../../lib/rankView";
 import { useRank } from "../../lib/useRank";
 import { RankBadge } from "./RankBadge";
 import "./Rank.css";
@@ -16,21 +16,23 @@ import "./Rank.css";
  * `after` is for a result that already carries the rank afterwards (a ranked set's does): then nothing is synced here.
  */
 export function RankChange({ before, after: given }: { before: RankSnapshot | null; after?: RankSnapshot }) {
+  // Which rating this is about: the one the snapshots are for (the Drill's unless they say otherwise).
+  const track = given?.track ?? before?.track ?? "drill";
   const { account } = useRank();
   // Signed out, the device's own count is the answer and is worked out as it is drawn. Signed in, it is the
   // server's rank, which arrives once what is waiting has been uploaded.
-  const [fromServer, setFromServer] = useState<{ account: string; snapshot: RankSnapshot } | null>(null);
+  const [fromServer, setFromServer] = useState<{ account: string; ratings: Ratings } | null>(null);
   useEffect(() => {
     if (given || account === null) return; // a result that already carries the rank after needs no sync
     let cancelled = false;
     void flushSync(account).then((r) => {
-      if (!cancelled) setFromServer({ account, snapshot: r.snapshot });
+      if (!cancelled) setFromServer({ account, ratings: r.ratings });
     });
     return () => {
       cancelled = true;
     };
   }, [account, given]);
-  const after = given ?? (account === null ? localRank(null) : fromServer?.account === account ? fromServer.snapshot : null);
+  const after = given ?? (account === null ? localRatings(null)[track] : fromServer?.account === account ? fromServer.ratings[track] : null);
 
   // With no earlier rank to compare with, say where you stand rather than guess at movement.
   const change = after ? (before ? describeChange(before, after) : currentChange(after)) : null;
@@ -47,7 +49,7 @@ export function RankChange({ before, after: given }: { before: RankSnapshot | nu
   const tier = after.tier;
   const progress = tierProgress(after);
   return (
-    <section className={`rank-change${text.celebrate ? " rank-change--celebrate" : ""}`} aria-label="Your rank" aria-live="polite">
+    <section className={`rank-change${text.celebrate ? " rank-change--celebrate" : ""}`} aria-label={`${TRACK_LABEL[track]} rating`} aria-live="polite">
       <RankBadge tier={tier} size="md" />
       <div className="rank-change__text">
         <p className="rank-change__headline">{text.headline}</p>

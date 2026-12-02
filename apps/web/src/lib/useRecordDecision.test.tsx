@@ -12,7 +12,10 @@ const mockAuth = vi.mocked(useAuth);
 
 const ok: RankResult = {
   kind: "ok",
-  snapshot: { tier: null, form: null, counted: 1, placement: { done: 1, needed: 20 }, next: null, recentForm: [] },
+  ratings: {
+    drill: { track: "drill", tier: null, form: null, counted: 1, placement: { done: 1, needed: 20 }, next: null, recentForm: [] },
+    ranked: { track: "ranked", tier: null, form: null, counted: 0, placement: { done: 0, needed: 20 }, next: null, recentForm: [] },
+  },
 };
 
 beforeEach(() => {
@@ -40,7 +43,7 @@ describe("useRecordDecision", () => {
     const { result } = renderHook(() => useRecordDecision());
     act(() => {
       result.current("drill", "spot-1", 1);
-      result.current("table", "spot-2", 0);
+      result.current("drill", "spot-2", 0);
     });
     expect(pendingCount("a@b.c")).toBe(2);
     await vi.advanceTimersByTimeAsync(2000);

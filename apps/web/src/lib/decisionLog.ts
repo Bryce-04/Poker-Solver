@@ -4,7 +4,7 @@
 // retried upload can never double count. Nothing in this file throws.
 
 import { fetchRank, postDecisions, type RankResult } from "./api";
-import { rankSnapshot, type RankDecision, type RankSnapshot, type RankSource } from "./rank";
+import { ratingsOf, type RankDecision, type Ratings } from "./rank";
 
 const KEY = "poker-solver.rank.v1";
 /** The server keeps this many per account, so there is no point keeping more here. */
@@ -74,7 +74,7 @@ function newId(): string {
 }
 
 /** Builds a decision stamped now, with a fresh id. `points` is 1 (best), 0.5 (good) or 0 (miss). */
-export function makeDecision(source: RankSource, spotId: string, points: number, now: number = Date.now()): RankDecision {
+export function makeDecision(source: string, spotId: string, points: number, now: number = Date.now()): RankDecision {
   return { id: newId(), source, spotId, points, at: now };
 }
 
@@ -92,17 +92,20 @@ export function recordDecision(account: string | null, decision: RankDecision): 
 // A full history (2,000 decisions) takes a couple of milliseconds to parse and score on a laptop and several
 // times that on a budget phone, and the Drill re-renders on every answer. So the result is kept until the stored
 // text changes (which also catches another tab, or anything else, writing to it).
-const rankCache = new Map<string, { raw: string | null; snapshot: RankSnapshot }>();
+const ratingsCache = new Map<string, { raw: string | null; ratings: Ratings }>();
 
-/** The rank from what this device holds. Used while signed out, offline, or before the server answers. */
-export function localRank(account: string | null): RankSnapshot {
+/**
+ * Both ratings from what this device holds. Used while signed out, offline, or before the server answers. Only the
+ * Drill's can be known here: ranked sets are dealt and graded by the server, so their decisions aren't on the device.
+ */
+export function localRatings(account: string | null): Ratings {
   const raw = readRaw(account);
   const key = keyFor(account);
-  const hit = rankCache.get(key);
-  if (hit && hit.raw === raw) return hit.snapshot;
-  const snapshot = rankSnapshot(parseLog(raw).decisions);
-  rankCache.set(key, { raw, snapshot });
-  return snapshot;
+  const hit = ratingsCache.get(key);
+  if (hit && hit.raw === raw) return hit.ratings;
+  const ratings = ratingsOf(parseLog(raw).decisions);
+  ratingsCache.set(key, { raw, ratings });
+  return ratings;
 }
 
 /** How many decisions on this device still wait to be uploaded. */
@@ -139,12 +142,12 @@ async function runSync(account: string): Promise<SyncResult> {
   writeLog(account, { decisions, pending: waiting });
 
   const offline = (res?: RankResult): SyncResult => ({
-    snapshot: rankSnapshot(decisions),
+    ratings: ratingsOf(decisions),
     synced: false,
     reason: res?.kind === "signed-out" ? "signed-out" : "offline",
   });
 
-  let snapshot: RankSnapshot | null = null;
+  let ratings: Ratings | null = null;
   for (let i = 0; i < waiting.length; i += BATCH) {
     const ids = waiting.slice(i, i + BATCH);
     let res;
@@ -154,10 +157,10 @@ async function runSync(account: string): Promise<SyncResult> {
       return offline();
     }
     if (!res || res.kind !== "ok") return offline(res);
-    snapshot = res.snapshot;
+    ratings = res.ratings;
     markUploaded(account, ids);
   }
-  if (snapshot === null) {
+  if (ratings === null) {
     let res;
     try {
       res = await fetchRank();
@@ -165,7 +168,7 @@ async function runSync(account: string): Promise<SyncResult> {
       return offline();
     }
     if (!res || res.kind !== "ok") return offline(res);
-    snapshot = res.snapshot;
+    ratings = res.ratings;
   }
   // Everything waiting is on the server now, so the guest copy has been claimed.
   try {
@@ -173,11 +176,11 @@ async function runSync(account: string): Promise<SyncResult> {
   } catch {
     // ignore
   }
-  return { snapshot, synced: true };
+  return { ratings, synced: true };
 }
 
 /** `reason` is why it did not reach the server: the connection, or a sign-in the server no longer accepts. */
-type SyncResult = { snapshot: RankSnapshot; synced: boolean; reason?: "offline" | "signed-out" };
+type SyncResult = { ratings: Ratings; synced: boolean; reason?: "offline" | "signed-out" };
 
 async function execute(account: string): Promise<SyncResult> {
   const result = await runSync(account);
