@@ -138,8 +138,20 @@ def _run(conversation_id: UUID) -> UUID | None:
             parts = model.generate_turn(
                 system_instruction(ctx.current_spot), contents, tools.DECLARATIONS, allow_tools=allow_tools
             )
-        except train_coach.CoachBusy as e:
-            raise _Refunded("gemini_busy", BUSY_TEXT, owner) from e
+        except train_coach.CoachUnavailable as e:
+            if _answered(ctx):
+                # The answer (a result, a chart, or advice) is already on screen and only the
+                # model's words around it are missing: an error under it, with a Try again that
+                # asks the whole question over, would be worse than ending here.
+                log.warning(
+                    "ask_coach: model failed after the answer, ending the turn conversation=%s (%s)",
+                    conversation_id,
+                    type(e).__name__,
+                )
+                break
+            if isinstance(e, train_coach.CoachBusy):
+                raise _Refunded("gemini_busy", BUSY_TEXT, owner) from e
+            raise
         text = "\n\n".join(p["text"] for p in parts if "text" in p and not p.get("thought")).strip()
         calls = [p["functionCall"] for p in parts if "functionCall" in p] if allow_tools else []
         paras, imitated_advice, bulleted = _split_imitations(_paras(text))
@@ -181,6 +193,12 @@ def _run(conversation_id: UUID) -> UUID | None:
         _store(conversation_id, "coach_text", {"paras": [NO_ANSWER_TEXT]}, None)
     _set_status(conversation_id, store.IDLE)
     return owner
+
+
+def _answered(ctx: tools.ToolContext) -> bool:
+    """This turn has shown the user an answer: a solver result or chart card
+    (which set the source note) or general advice."""
+    return bool(ctx.answer_note or ctx.advice_paras)
 
 
 def _words(text: str) -> set[str]:

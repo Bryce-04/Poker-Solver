@@ -98,6 +98,37 @@ def test_nothing_usable_is_unavailable(body):
     assert not isinstance(info.value, coach.CoachBusy)
 
 
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        {"content": {"role": "model"}, "finishReason": "STOP"},
+        {"finishReason": "STOP"},
+        {"content": {"parts": [{"text": "x", "thought": True}]}, "finishReason": "STOP"},
+    ],
+)
+def test_finishing_on_purpose_with_nothing_to_say_is_a_reply_not_a_failure(candidate):
+    """After its tool calls have shown the answer, Gemini often ends with no text. That used to
+    try every other model and then fail the whole Coach turn ("Something went wrong")."""
+    calls = []
+
+    def handler(req):
+        calls.append(str(req.url))
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    parts = provider(handler).generate_turn("s", [])
+    assert not any("text" in p and not p.get("thought") for p in parts)
+    assert len(calls) == 1  # another model wouldn't do better
+
+
+def test_an_empty_answer_cut_short_tries_the_next_model():
+    def handler(req):
+        if "m1:" in str(req.url):
+            return httpx.Response(200, json={"candidates": [{"content": {"role": "model"}, "finishReason": "MAX_TOKENS"}]})
+        return reply([{"text": "from m2"}])
+
+    assert provider(handler).generate_turn("s", []) == [{"text": "from m2"}]
+
+
 # --- the shared limiter ---------------------------------------------------------------------
 
 
