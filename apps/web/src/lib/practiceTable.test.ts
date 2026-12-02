@@ -10,8 +10,11 @@ import {
   applyAction,
   dealHand,
   describeNode,
+  isCloseCall,
   labelFor,
   mulberry32,
+  neighbours,
+  nodeFor,
   startNode,
   type Deal,
   type Seat,
@@ -229,6 +232,41 @@ describe("dealing", () => {
       kinds.add(dealHand(rng, "all").node.kind);
     }
     expect(kinds).toEqual(new Set(["open", "vs-open"]));
+  });
+
+  it("only deals close calls: a hand next to it on the grid is answered differently", () => {
+    const rng = mulberry32(31);
+    const answers = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const { node } = dealHand(rng);
+      const ref = { kind: node.kind, hero: node.seat, opponent: node.opponent };
+      // Worked out here from the neighbours directly, not through isCloseCall.
+      expect(neighbours(node.hand).some((h) => nodeFor({ ...ref, hand: h }).correct !== node.correct), node.hand).toBe(true);
+      answers.add(node.correct);
+    }
+    expect(answers).toEqual(new Set(["fold", "call", "raise"]));
+  });
+
+  it("an obvious hand is not a close call, and an edge hand is", () => {
+    const utg = OPENS.UTG;
+    expect(isCloseCall(nodeFor({ kind: "open", hero: "UTG", opponent: null, hand: "72o" }))).toBe(false);
+    expect(isCloseCall(nodeFor({ kind: "open", hero: "UTG", opponent: null, hand: "AA" }))).toBe(false);
+    const edge = utg.find((h) => neighbours(h).some((n) => !utg.includes(n)))!;
+    expect(isCloseCall(nodeFor({ kind: "open", hero: "UTG", opponent: null, hand: edge }))).toBe(true);
+  });
+
+  it("neighbours are one step on the grid", () => {
+    expect(neighbours("KJo").sort()).toEqual(["AJo", "KJs", "KQo", "KTo", "QJo"]);
+    expect(neighbours("77").sort()).toEqual(["66", "88"]);
+    expect(neighbours("AA")).toEqual(["KK"]);
+    expect(neighbours("32s").sort()).toEqual(["32o", "42s"]);
+  });
+
+  it("can deal anything when asked not to filter", () => {
+    const rng = mulberry32(8);
+    const seen = new Set<boolean>();
+    for (let i = 0; i < 200; i++) seen.add(isCloseCall(dealHand(rng, "all", false).node));
+    expect(seen).toEqual(new Set([true, false]));
   });
 
   it("the big blind never gets a first-in decision and no one is dealt the same card twice", () => {

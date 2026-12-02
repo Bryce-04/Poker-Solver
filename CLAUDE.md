@@ -174,7 +174,7 @@ a test fails if it drifts). "The continuation bet" is graded by the Drill deck's
 (`practiceTable.nodeFor`); two are hand-written principles, not graded (`lib/conceptLessons.ts`: the squeeze,
 playing against tendencies, **unreviewed**). The solver's play is a baseline against a balanced opponent, not
 a rule against real players: every generated lesson says so. "Up next" is rule-based (`recommendNext`). The Train hub also has a **6-max
-practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, the bots
+practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, only close calls (a neighbouring hand on the grid gets a different answer; `isCloseCall`), the bots
 play the reference charts and every decision is graded against them (data in
 `apps/web/src/data/preflop-pairs.json`, regenerate with `python apps/api/scripts/make_preflop_pairs.py`;
 a test fails if it drifts). Not a solver; see `docs/decisions.md`, which also lists what's planned next
