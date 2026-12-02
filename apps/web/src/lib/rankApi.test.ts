@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchRank, postDecisions } from "./api";
+import { getAccessToken } from "./auth";
+import type { RankDecision } from "./rank";
+
+// Same setup as api.test.ts: CapacitorHttp is the network boundary, and authHeaders() reads the token.
+vi.mock("./auth", () => ({ getAccessToken: vi.fn() }));
+const requestMock = vi.fn();
+vi.mock("@capacitor/core", () => ({
+  CapacitorHttp: { request: (...args: unknown[]) => requestMock(...args) },
+}));
+
+const wire = {
+  tier: "silver",
+  form: 52.5,
+  counted: 31,
+  placement: { done: 20, needed: 20 },
+  next: { tier: "gold", form_needed: 60 },
+  recent_form: [50, 52.5],
+};
+
+const decision: RankDecision = { id: "11111111-1111-4111-8111-111111111111", source: "drill", spotId: "AcKd9h-x-JcTs", points: 0.5, at: 1234 };
+
+beforeEach(() => {
+  requestMock.mockReset();
+  vi.mocked(getAccessToken).mockResolvedValue("tok");
+});
+
+describe("postDecisions", () => {
+  it("sends snake_case decisions with the verdict their points mean, and the sign-in token", async () => {
+    requestMock.mockResolvedValue({ status: 200, data: wire });
+    await postDecisions([decision, { ...decision, id: "2", points: 1 }, { ...decision, id: "3", points: 0 }]);
+    const call = requestMock.mock.calls[0][0];
+    expect(call.method).toBe("POST");
+    expect(call.url).toMatch(/\/rank\/decisions$/);
+    expect(call.headers.Authorization).toBe("Bearer tok");
+    expect(call.data.decisions.map((d: { verdict: string }) => d.verdict)).toEqual(["good", "best", "miss"]);
+    expect(call.data.decisions[0]).toEqual({
+      id: decision.id,
+      source: "drill",
+      spot_id: "AcKd9h-x-JcTs",
+      verdict: "good",
+      points: 0.5,
+      at: 1234,
+    });
+  });
+
+  it("returns the server's rank in the app's own shape", async () => {
+    requestMock.mockResolvedValue({ status: 200, data: wire });
+    expect(await postDecisions([decision])).toEqual({
+      kind: "ok",
+      snapshot: {
+        tier: "silver",
+        form: 52.5,
+        counted: 31,
+        placement: { done: 20, needed: 20 },
+        next: { tier: "gold", formNeeded: 60 },
+        recentForm: [50, 52.5],
+      },
+    });
+  });
+
+  it("accepts a rank that is still placing", async () => {
+    requestMock.mockResolvedValue({
+      status: 200,
+      data: { tier: null, form: null, counted: 4, placement: { done: 4, needed: 20 }, next: null, recent_form: [] },
+    });
+    const res = await postDecisions([decision]);
+    expect(res).toMatchObject({ kind: "ok", snapshot: { tier: null, form: null, next: null } });
+  });
+
+  it("says signed-out on a 401, error with the status on a 4xx/5xx, and network-error when it can't connect", async () => {
+    requestMock.mockResolvedValue({ status: 401, data: {} });
+    expect(await postDecisions([decision])).toEqual({ kind: "signed-out" });
+    requestMock.mockResolvedValue({ status: 422, data: {} });
+    expect(await postDecisions([decision])).toEqual({ kind: "error", status: 422 });
+    requestMock.mockRejectedValue(new Error("offline"));
+    expect(await postDecisions([decision])).toEqual({ kind: "network-error" });
+  });
+
+  it("treats a reply that isn't a rank as an error instead of trusting it", async () => {
+    for (const data of [{}, { ...wire, tier: "mythic" }, { ...wire, counted: "many" }, "oops", null]) {
+      requestMock.mockResolvedValue({ status: 200, data });
+      expect((await postDecisions([decision])).kind).toBe("error");
+    }
+  });
+});
+
+describe("fetchRank", () => {
+  it("asks GET /rank and parses a JSON string body too", async () => {
+    requestMock.mockResolvedValue({ status: 200, data: JSON.stringify(wire) });
+    const res = await fetchRank();
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: "GET" });
+    expect(requestMock.mock.calls[0][0].url).toMatch(/\/rank$/);
+    expect(res.kind).toBe("ok");
+  });
+});

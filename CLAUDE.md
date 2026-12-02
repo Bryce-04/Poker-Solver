@@ -16,8 +16,8 @@ first, not LLM-first." The 13×13 range grid (weighted-brush/drag-paint/
 keyboard selection with weight shading) is mounted editable everywhere a
 matched chart is shown (Ranges on both layouts, and Solve) — adjust before
 saving, not just view. The whole app has a design-token visual pass (light +
-dark, `index.css`) and is routed into four destinations (Solve / Ranges /
-Library / Drill; see "Desktop redesign" below). Saved spots is wired end-to-end: `apps/api` persists
+dark, `index.css`) and is routed into five destinations (Train / Solve / Coach /
+Ranges / Library, plus the full-screen Drill; see "Desktop redesign" and "Rank" below). Saved spots is wired end-to-end: `apps/api` persists
 Spots as JSONB (`app/db.py`'s `SpotRow`) behind `POST`/`GET /spots`,
 matching the contract `apps/web/src/lib/api.ts` was built against (see
 `docs/decisions.md`). Stage 6 auth works for saved spots. Frontend:
@@ -33,7 +33,7 @@ dependency, checked against the project's public JWKS keys -- only
 only ever touches the caller's own spots (`SpotRow.created_by`). A spot
 that's missing, someone else's, or ownerless is the same 404 to
 PATCH/DELETE. Rows saved before auth have no owner and are deliberately
-left in place, listed for no one. The `spots` and `lesson_progress` tables are managed by Alembic
+left in place, listed for no one. The `spots`, `lesson_progress` and `decisions` tables are managed by Alembic
 (`apps/api/migrations`), not `create_all`. `apps/api` is deployed on
 Render, `DATABASE_URL` points at Supabase; an Android build (Capacitor,
 `apps/web/android/`) has a real app icon/splash and runs end-to-end
@@ -178,7 +178,8 @@ practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`
 play the reference charts and every decision is graded against them (data in
 `apps/web/src/data/preflop-pairs.json`, regenerate with `python apps/api/scripts/make_preflop_pairs.py`;
 a test fails if it drifts). Not a solver; see `docs/decisions.md`, which also lists what's planned next
-(generated lessons, postflop practice, ranked play, opponent types).
+(generated lessons, postflop practice, ranked play, opponent types). Ranked play is now built on the
+`rank-mvp-design` branch; see the Rank paragraph below.
 
 **Coach page, Ask mode (spec agreed 2026-11-04; all six phases done)**: `docs/coach.md` is the
 spec, with the design as clickable HTML plus screenshots in `docs/coach/mockup/`. Read both before
@@ -255,7 +256,8 @@ one usage limit**. One PR per phase.
 
   A conversation is created on its first message. `pageHeaderFor()` maps `/coach/*` to `/coach`'s
   header.
-- **Coach is the fifth tab** (Solve / Ranges / Coach / Library / Train) at both widths.
+- **Coach is one of five tabs** at both widths. The order is now Train / Solve / Coach / Ranges / Library (Train
+  first since the rank work; `lib/navigation.ts`).
 - **On phones it's kept mounted behind other tabs** (`App.tsx`'s `CoachKeepAlive`, like Solve's), so
   a turn keeps polling. The tab dot uses `CoachBadgeContext`. It mounts only once the tab is first
   opened.
@@ -274,6 +276,35 @@ one usage limit**. One PR per phase.
   - the eval reaching 90%;
   - deploying (Render needs migration `0004`);
   - a real-device check.
+
+**Rank (proposed; built on branch `rank-mvp-design`, not merged; spec `docs/rank-mvp.md`)**: a rating of decision
+quality against the solver, never chips. Every graded Drill answer (weight 1) and practice-table decision (weight
+0.5, graded against the charts) is a decision; form is the weighted average of the last 50 counted, 20 place you,
+five tiers with a 3-point demotion buffer, one counted answer per spot per UTC day.
+- **The formula is in two languages that must change together**: `apps/api/app/rank.py` and
+  `apps/web/src/lib/rank.ts`. Both run `apps/web/src/data/rank.fixtures.json` (13 cases). Tier floors (45 / 60 /
+  75 / 88) come from `apps/api/scripts/rank_calibration.py` over the real Drill deck; re-run it if the deck or
+  the grading changes.
+- **Storage**: table `decisions` (migration `0005`, primary key `(user_id, id)` with a client-made id, so a retried
+  upload can't double count) behind `POST /rank/decisions` (batches of 50, idempotent, points must match the
+  verdict, no times in the future, 2,000 rows kept per account) and `GET /rank` (`app/routes/rank.py`). The server
+  computes the rank from every stored row on each read. Deploys run `alembic upgrade head` (Dockerfile CMD), so
+  `0005` migrates itself.
+- **The app records on the device first** (`lib/decisionLog.ts`): a guest log the account claims at its first
+  sync, batches of 50, each marked done as it lands. Syncs run one at a time with at most one follow-up queued.
+  `lib/useRecordDecision.ts` is called from `DrillPage` and `PracticeTable`. `localRank` caches until the stored
+  log changes. `SyncResult.reason` says why a sync failed (`offline`, or `signed-out` for a rejected sign-in).
+- **The UI**: `components/Rank/` (`RankBadge` a shield per tier, `RankCard` on the Train hub, `RankChip` on the
+  Drill's start, `RankChange` on its summary), `lib/useRank.ts` (live: the device's count signed out, the server's
+  rank signed in, a placeholder while it loads) and `lib/rankView.ts` (the wording and arithmetic, pure). Not
+  built on purpose: an in-play ticker (see `docs/decisions.md`).
+- **Train is the first tab and `/` opens it** on phones and desktop (`lib/navigation.ts`), so the order is Train,
+  Solve, Coach, Ranges, Library. A test that lists "all links" must scope to the tab bar now.
+- **A test that mocks `lib/api`** and renders the Drill, the practice table or the Train hub must also mock
+  `fetchRank` and `postDecisions` (`PracticeTable.test.tsx` and `TrainPage.test.tsx` do), or a background sync
+  runs against an unset mock.
+- **Verified** with `pnpm check:web` and an 18-check run in Chrome against the real API and a local database.
+  **Not done**: a real-phone check and user testing.
 
 **Coach chat (2026-11-05)**: `POST /coach/chat` streams the same grounded coach (SSE `delta` /
 `done` / `fallback` / `error` events; on any failure before the first word the reply is the app's own
@@ -371,7 +402,7 @@ and the uvicorn "is `apps/api` running?" hint only shows in dev builds
 (`import.meta.env.DEV`), everywhere.
 **Phase 2 (shell + routes) is done**: four nav destinations from
 `lib/navigation.ts` — `/solve`, `/ranges`, `/library`, `/drill` — with the
-old routes redirecting (`/` → `/solve`, `/saved` → `/library`, `/type-in` →
+old routes redirecting (`/` → `/solve` at the time, now `/train`; `/saved` → `/library`, `/type-in` →
 `/ranges?mode=type`, `/import` → `/ranges?mode=paste`). This applies on
 phones too, the agreed §3 exception: the phone nav shows four links.
 `pages/RangesPage.tsx` is **interim**: a Pick / Type it / Hand history
@@ -517,7 +548,7 @@ form are gone. `body` pads by no top or bottom inset.
   and a trip into the Drill. The phone shell stays mounted under the Drill,
   and the Drill's X (`/`) returns to the last tab. Route state (prefill, a
   Library open) starts a fresh Solve. **Desktop keeps its old behavior on
-  purpose**: Solve unmounts when you leave, `/` goes to `/solve`.
+  purpose**: Solve unmounts when you leave. (`/` now goes to `/train` on desktop too; see Rank.)
 - Ranges and Library are remembered by URL only. When Phases 4 and 5 rebuild
   them, keep their choices in the URL.
 - `SegmentedControl` under 1024px is now the mockup's 40px pill.
@@ -670,6 +701,7 @@ pytest services/solver/tests/test_range_cfr_matches_reference.py  # the trainer 
 python services/solver/benchmarks/bench_trainer.py            # timings; --reference for the old trainer
 PYTHONPATH=apps/api python services/solver/benchmarks/sweep_dcfr.py   # DCFR parameter sweep
 python apps/api/scripts/compare_bet_menus.py                  # what a custom bet menu costs
+cd apps/api && python scripts/rank_calibration.py             # where simulated players land on the rank (sets the tier floors)
 python services/solver/benchmarks/bench_joint.py              # joint turn+river sizes/timings; --accuracy for the sampling error
 ```
 `apps/api` requires a reachable `DATABASE_URL` even to run `pytest
@@ -692,8 +724,8 @@ access. `db.py` loads `.env` itself via `python-dotenv` for bare
 `uvicorn --reload` runs; docker-compose and Render set the real env var
 directly, so that's a no-op there.
 
-Schema changes to a table (`spots`, `lesson_progress`) go through Alembic, from `apps/api`:
-edit its model (`SpotRow`, `LessonProgressRow`) in `app/db.py`, then `alembic revision --autogenerate -m
+Schema changes to a table (`spots`, `lesson_progress`, `decisions`) go through Alembic, from `apps/api`:
+edit its model (`SpotRow`, `LessonProgressRow`, `DecisionRow`) in `app/db.py`, then `alembic revision --autogenerate -m
 "..."`, review the generated file, and `alembic upgrade head`. `alembic
 check` confirms models and migrations agree. Deploys (the Dockerfile's
 CMD, docker-compose) run `alembic upgrade head` before starting uvicorn.

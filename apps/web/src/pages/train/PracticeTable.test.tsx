@@ -1,13 +1,20 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PracticeTable } from "./PracticeTable";
 import { TrainPage } from "../TrainPage";
 import { actionLabel, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
-import { askCoach, fetchProgress, putProgress } from "../../lib/api";
+import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../../lib/api";
+import { localRank, pendingCount } from "../../lib/decisionLog";
 import { useAuth } from "../../lib/auth";
 
-vi.mock("../../lib/api", () => ({ askCoach: vi.fn(), fetchProgress: vi.fn(), putProgress: vi.fn() }));
+vi.mock("../../lib/api", () => ({
+  askCoach: vi.fn(),
+  fetchProgress: vi.fn(),
+  putProgress: vi.fn(),
+  fetchRank: vi.fn(),
+  postDecisions: vi.fn(),
+}));
 vi.mock("../../lib/auth", () => ({ useAuth: vi.fn() }));
 const mockAsk = vi.mocked(askCoach);
 const mockFetchProgress = vi.mocked(fetchProgress);
@@ -23,6 +30,9 @@ beforeEach(() => {
   mockFetchProgress.mockResolvedValue({ kind: "ok", lessons: {} });
   mockPutProgress.mockReset();
   mockPutProgress.mockResolvedValue({ kind: "saved", stored: { done: true, correct: 0, total: 0, at: 0 } });
+  // Playing the table records each decision for the rank and, signed in, uploads it; give those an answer too.
+  vi.mocked(fetchRank).mockResolvedValue({ kind: "network-error" });
+  vi.mocked(postDecisions).mockResolvedValue({ kind: "network-error" });
   mockUseAuth.mockReset();
   mockUseAuth.mockReturnValue({ status: "signed-in", email: "a@b.c" });
 });
@@ -189,5 +199,39 @@ describe("from the Train tab", () => {
       await user.click(screen.queryByRole("button", { name: /^next$/i }) ?? screen.getByRole("button", { name: /^finish$/i }));
     }
     expect(screen.queryByRole("button", { name: /practice this at the table/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("the rank", () => {
+  const GUEST_KEY = "poker-solver.rank.v1";
+
+  it("records every decision you make as a table decision: right is 1 point, wrong is 0", () => {
+    mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
+    renderTable("open");
+    expect(pendingCount(null)).toBe(0);
+    fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
+    const [d] = JSON.parse(window.localStorage.getItem(GUEST_KEY) as string).decisions;
+    expect(d.source).toBe("table");
+    expect([0, 1]).toContain(d.points); // the table has no middle grade
+    expect(d.spotId).toMatch(/^[A-Za-z0-9_.:|/-]{1,64}$/); // what the server accepts
+    expect(pendingCount(null)).toBe(1);
+    expect(localRank(null).counted).toBe(1);
+  });
+
+  it("records nothing until you choose, and a second tap on the old button can't record again", () => {
+    mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
+    renderTable("open");
+    expect(window.localStorage.getItem(GUEST_KEY)).toBeNull();
+    const choice = document.querySelector(".train__choice") as HTMLElement;
+    fireEvent.click(choice);
+    fireEvent.click(choice); // the choices were replaced by feedback
+    expect(pendingCount(null)).toBe(1);
+  });
+
+  it("signed in, records to the account instead of the guest log", () => {
+    renderTable("open"); // signed in as a@b.c
+    fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
+    expect(pendingCount("a@b.c")).toBe(1);
+    expect(window.localStorage.getItem(GUEST_KEY)).toBeNull();
   });
 });

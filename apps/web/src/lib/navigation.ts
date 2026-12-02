@@ -1,14 +1,15 @@
 /**
  * The app's five destinations (docs/desktop-redesign.md §3, docs/coach.md §7
- * and §9), in nav order. Both the phone tab bar and the desktop sidebar
+ * and §9), in nav order. Train is first and is where the app opens (docs/rank-mvp.md §5): learn,
+ * practice and rank are the product, and Solve and the rest are the tools behind them. Both the phone tab bar and the desktop sidebar
  * render from this list.
  */
 export const NAV_ITEMS = [
+  { id: "train", to: "/train", label: "Train", subtitle: "Lessons, the Drill and your rank" },
   { id: "solve", to: "/solve", label: "Solve", subtitle: "Best play after the flop" },
-  { id: "ranges", to: "/ranges", label: "Ranges", subtitle: "Which hands to play preflop" },
   { id: "coach", to: "/coach", label: "Coach", subtitle: "Ask about a spot" },
+  { id: "ranges", to: "/ranges", label: "Ranges", subtitle: "Which hands to play preflop" },
   { id: "library", to: "/library", label: "Library", subtitle: "Saved spots and chats" },
-  { id: "train", to: "/train", label: "Train", subtitle: "Lessons and practice" },
 ] as const;
 
 export type NavId = (typeof NAV_ITEMS)[number]["id"];
@@ -35,7 +36,7 @@ export const PAGE_HEADERS: Record<
   },
   "/train": {
     title: "Train",
-    description: "Short lessons and a practice game that explain how to play, starting from the basics.",
+    description: "Learn the basics, practice with the Drill, and watch your rank climb.",
   },
   "/ranges": {
     title: "Ranges",

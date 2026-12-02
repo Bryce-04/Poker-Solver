@@ -37,19 +37,22 @@ describe('<App />', () => {
 
   it('titles the phone top bar after the current tab', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Solve' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
   })
 
-  it('sends the default route to Solve', () => {
+  it('opens on Train, with your rank in front of you (docs/rank-mvp.md 5)', () => {
     render(<App />)
-    expect(window.location.pathname).toBe('/solve')
-    expect(screen.getByRole('group', { name: 'Player 1' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/train')
+    expect(screen.getByRole('region', { name: /your rank/i })).toBeInTheDocument()
   })
 
   it('has exactly the five nav destinations', () => {
-    render(<App />)
-    const links = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Solve', 'Ranges', 'Coach', 'Library', 'Train'])
+    const { container } = render(<App />)
+    // The tab bar only: pages have their own links (the Train hub's "Play the Drill", lessons...).
+    const links = within(container.querySelector('.tab-bar') as HTMLElement)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(links).toEqual(['Train', 'Solve', 'Coach', 'Ranges', 'Library'])
   })
 
   it('navigates to Ranges (all three modes), Library and Solve without throwing', async () => {
@@ -94,9 +97,10 @@ describe('<App />', () => {
   describe('phone shell (docs/mobile-redesign.md §3)', () => {
     it('opens the account sheet from the top bar, and closes it with Esc', async () => {
       const user = userEvent.setup()
-      render(<App />)
+      const { container } = render(<App />)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /^sign in$/i }))
+      // (The signed-out rank card has its own Sign in, so reach for the one in the top bar.)
+      await user.click(within(container.querySelector('.top-bar') as HTMLElement).getByRole('button', { name: /^sign in$/i }))
       const sheet = screen.getByRole('dialog', { name: 'Sign in' })
       expect(within(sheet).getByLabelText(/email/i)).toHaveAttribute('autocomplete', 'email')
       expect(within(sheet).getByText(/without an account/i)).toBeInTheDocument()
@@ -132,6 +136,7 @@ describe('<App />', () => {
     it('keeps the Solve setup across a tab switch', async () => {
       const user = userEvent.setup()
       render(<App />)
+      await user.click(screen.getByRole('link', { name: /^solve$/i }))
       const player1 = () => within(screen.getByRole('group', { name: 'Player 1' }))
       await user.click(player1().getByRole('button', { name: 'UTG' }))
       await user.click(screen.getByRole('link', { name: /^library$/i }))
@@ -153,6 +158,7 @@ describe('<App />', () => {
     it('Start over in the top bar clears Solve and goes back to step 1', async () => {
       const user = userEvent.setup()
       render(<App />)
+      await user.click(screen.getByRole('link', { name: /^solve$/i }))
       await user.click(screen.getByRole('button', { name: 'Call 1bb' }))
       await user.click(screen.getByRole('button', { name: 'Check' }))
       await user.click(screen.getByRole('button', { name: 'Next: the board' }))
@@ -201,18 +207,18 @@ describe('<App />', () => {
     it('swaps the top header for the sidebar and a page header', () => {
       render(<App />)
       const nav = screen.getByRole('navigation', { name: 'Main' })
-      expect(within(nav).getByRole('link', { name: /solve.*best play after the flop/i })).toHaveAttribute(
+      expect(within(nav).getByRole('link', { name: /train.*lessons, the drill and your rank/i })).toHaveAttribute(
         'aria-current',
         'page',
       )
       expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
-        expect.stringMatching(/^Solve/),
-        expect.stringMatching(/^Ranges/),
-        expect.stringMatching(/^Coach/),
-        expect.stringMatching(/^Library/),
         expect.stringMatching(/^Train/),
+        expect.stringMatching(/^Solve/),
+        expect.stringMatching(/^Coach/),
+        expect.stringMatching(/^Ranges/),
+        expect.stringMatching(/^Library/),
       ])
-      expect(screen.getByRole('heading', { level: 1, name: 'Solve' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
       // The phone header (and its tagline) isn't rendered at all.
       expect(screen.queryByText(/manual hand builder/i)).not.toBeInTheDocument()
     })
@@ -220,10 +226,11 @@ describe('<App />', () => {
     it('starts Solve blank after leaving it, as before the phone keep-alive', async () => {
       const user = userEvent.setup()
       render(<App />)
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      await user.click(within(nav).getByRole('link', { name: /^solve/i }))
       await user.click(screen.getByRole('button', { name: 'BTN raises…' }))
       await user.click(screen.getByRole('button', { name: '2.5bb' }))
       expect(screen.getByRole('button', { name: 'BB calls 1.5bb' })).toBeInTheDocument()
-      const nav = screen.getByRole('navigation', { name: 'Main' })
       await user.click(within(nav).getByRole('link', { name: /^library/i }))
       await user.click(within(nav).getByRole('link', { name: /^solve/i }))
       expect(screen.queryByRole('button', { name: 'BB calls 1.5bb' })).not.toBeInTheDocument()

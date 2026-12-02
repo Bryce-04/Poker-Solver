@@ -3,10 +3,11 @@
 The React + TypeScript + Vite frontend. See
 [`../../docs/plan.md`](../../docs/plan.md) for the roadmap and where this fits.
 
-**Status:** four destinations — **Solve**, **Ranges**, **Library**, **Drill**
+**Status:** five destinations — **Train**, **Solve**, **Coach**, **Ranges**,
+**Library** — plus the full-screen **Drill**, reached from Train
 (`react-router-dom`, `BrowserRouter` in `App.tsx`; nav items in
-`lib/navigation.ts`). The old routes redirect: `/` → `/solve` (on phones, the
-last tab used), `/saved` → `/library`, `/type-in` and `/import` →
+`lib/navigation.ts`). Train is first and is where the app opens: `/` → `/train`
+(on phones, the last tab used), and the old routes redirect: `/saved` → `/library`, `/type-in` and `/import` →
 `/ranges?mode=type|paste`. Every screen has two layouts, one for phones and
 tablets and one for desktop (see `## Two layouts`), over the same state and
 logic.
@@ -122,7 +123,9 @@ src/
     Sidebar/                  desktop nav sidebar (nav, guide card, account row)
     PageHeader/               desktop page title bar with page actions
     AuthStatus/               desktop sign-in (the sidebar's account row and form)
-    NavIcon/                  the four nav icons (sidebar and tab bar)
+    NavIcon/                  the nav icons (sidebar and tab bar)
+    Rank/                     the rank: RankBadge (a shield per tier), RankCard (Train hub),
+                              RankChip (Drill start), RankChange (Drill summary); Rank.css
     SegmentedControl/         one row of mutually exclusive choices (its own CSS, both widths)
     MiniRange/                a label-less 13×13 range thumbnail
     RangeGrid/                the 13×13 starting-hand grid
@@ -142,7 +145,11 @@ src/
     useSignInForm.ts          email/password sign-in and sign-up (AuthStatus, AccountSheet)
     useIsDesktop.ts           the 1024px breakpoint, for layout switches CSS can't do
     mobileShell.ts            what phone pages share with the shell (contexts, hooks)
-    navigation.ts             the four nav destinations + desktop page titles
+    navigation.ts             the five nav destinations (Train first) + desktop page titles
+    rank.ts, rankView.ts      the rank formula (mirrors apps/api/app/rank.py; shared fixtures in
+                              data/rank.fixtures.json) and what the rank screens say
+    decisionLog.ts            graded decisions on the device, uploaded in batches when signed in
+    useRank.ts                the rank to show, kept live; useRecordDecision.ts records one
     useReferenceChart.ts      fetch a chart, edit its range, save it (every chart page)
     rangesSpot.ts             Ranges' Pick logic, chart titles, debounced auto-load
     solvePrefill.ts           route state into Solve: Ranges' "solve from here", or a

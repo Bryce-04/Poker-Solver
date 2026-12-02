@@ -4,10 +4,16 @@ import { MemoryRouter } from "react-router-dom";
 import { TrainPage } from "./TrainPage";
 import { GROUP_ORDER, LESSONS } from "../lib/lessons";
 import { readProgress } from "../lib/progress";
-import { askCoach, fetchProgress, putProgress } from "../lib/api";
+import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
-vi.mock("../lib/api", () => ({ askCoach: vi.fn(), fetchProgress: vi.fn(), putProgress: vi.fn() }));
+vi.mock("../lib/api", () => ({
+  askCoach: vi.fn(),
+  fetchProgress: vi.fn(),
+  putProgress: vi.fn(),
+  fetchRank: vi.fn(),
+  postDecisions: vi.fn(),
+}));
 vi.mock("../lib/auth", () => ({ useAuth: vi.fn() }));
 const mockAsk = vi.mocked(askCoach);
 const mockFetchProgress = vi.mocked(fetchProgress);
@@ -30,6 +36,9 @@ beforeEach(() => {
   mockFetchProgress.mockResolvedValue({ kind: "ok", lessons: {} });
   mockPutProgress.mockReset();
   mockPutProgress.mockResolvedValue({ kind: "saved", stored: { done: true, correct: 0, total: 0, at: 0 } });
+  // Playing the table records decisions and, signed in, uploads them; give those calls an answer.
+  vi.mocked(fetchRank).mockResolvedValue({ kind: "network-error" });
+  vi.mocked(postDecisions).mockResolvedValue({ kind: "network-error" });
   mockUseAuth.mockReset();
   mockUseAuth.mockReturnValue({ status: "signed-in", email: "a@b.c" });
 });
@@ -41,7 +50,8 @@ describe("Train hub", () => {
       expect(screen.getByRole("button", { name: new RegExp(lesson.title, "i") })).toBeInTheDocument();
     }
     expect(screen.getByRole("link", { name: /^drill/i }).getAttribute("href")).toBe("/drill");
-    expect(screen.getByText(/ranked play/i)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /your rank/i })).toBeInTheDocument(); // ranked play is real now
+    expect(screen.queryByText(/ranked play/i)).not.toBeInTheDocument(); // ...so it is no longer "coming soon"
     expect(screen.getByText(/playing different opponents/i)).toBeInTheDocument();
   });
 

@@ -12,6 +12,7 @@ import {
 import { PlayingCard } from "../components/PlayingCard/PlayingCard";
 import { putProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { RankCard } from "../components/Rank/RankCard";
 import { isPracticeFilter, type PracticeFilter } from "../lib/practiceTable";
 import { readProgress, syncProgress, writeProgress } from "../lib/progress";
 import { CoachPanel } from "./train/CoachPanel";
@@ -87,6 +88,7 @@ function TrainHub({
   const next = recommendNext(progress);
   return (
     <div className="train">
+      <RankCard />
       <section aria-label="Up next">
         <div className="train__next">
           <p className="train__coach-title">Up next</p>
@@ -172,12 +174,6 @@ function TrainHub({
           Coming soon
         </h2>
         <ul className="train__list">
-          <li className="train__card train__card--soon">
-            <span className="train__card-main">
-              <span className="train__card-title">Ranked play</span>
-              <span className="train__card-sub">Play hands, earn chips and find your level.</span>
-            </span>
-          </li>
           <li className="train__card train__card--soon">
             <span className="train__card-main">
               <span className="train__card-title">Playing different opponents</span>

@@ -14,6 +14,7 @@ import {
   type Seat,
   type TableState,
 } from "../../lib/practiceTable";
+import { useRecordDecision } from "../../lib/useRecordDecision";
 import { CoachPanel } from "./CoachPanel";
 import "../TrainPage.css";
 import "./PracticeTable.css";
@@ -60,12 +61,16 @@ export function PracticeTable({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [picked, setPicked] = useState<Action | null>(null);
   const [score, setScore] = useState({ right: 0, total: 0 });
+  const record = useRecordDecision();
 
   const { deal, node } = state;
 
   function choose(action: Action) {
     if (outcome) return;
     const result = applyAction(deal, node, action);
+    // The rank counts it too, at half weight (graded against the charts, not the solver). The table has no
+    // middle grade: right is a best (1 point), wrong a miss (0).
+    record("table", `${node.kind}:${node.seat}:${node.opponent ?? "-"}:${node.hand}`, result.correct ? 1 : 0);
     setPicked(action);
     setOutcome(result);
     setScore((s) => ({ right: s.right + (result.correct ? 1 : 0), total: s.total + 1 }));
