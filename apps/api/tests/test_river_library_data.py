@@ -8,10 +8,12 @@ import pytest
 
 API = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(API / "scripts"))
+sys.path.insert(0, str(API / "tests"))
 
 from make_flop_library import BOARDS, MATCHUPS, STACK_BB, ranges  # noqa: E402
 from make_river_library import solve_river  # noqa: E402
 from make_turn_library import LINES, after_line, solve_turn_with_trainer  # noqa: E402
+from library_drift import assert_still_what_is_shipped  # noqa: E402
 from poker_solver.cards import parse_card  # noqa: E402
 from poker_solver.range_cfr import RangeCfrTrainer, RangeSpotConfig  # noqa: E402
 
@@ -79,9 +81,4 @@ def test_a_river_still_solves_to_what_is_shipped(library):
     flop_trainer.train_until(0.5, 250)
     turn_trainer, turn = solve_turn_with_trainer(flop_text, "bet_small-call", flop_trainer, matchup.pot_bb, STACK_BB)
     fresh = solve_river(turn["board"], "bet_small-call", "check-check", turn_trainer, turn["potBb"], turn["stackBb"])
-    assert fresh["board"] == shipped["board"], "the river card draw changed: regenerate the river library"
-    assert fresh["oop"] == shipped["oop"] and fresh["ip"] == shipped["ip"]
-    for name, node in shipped["nodes"].items():
-        assert fresh["nodes"][name]["actions"] == node["actions"], "stale: run `python scripts/make_river_library.py`"
-        worst = max(abs(a - b) for r, s in zip(node["p"], fresh["nodes"][name]["p"]) for a, b in zip(r, s))
-        assert worst <= 3, f"{name}: a strategy moved by {worst} points; regenerate the river library"
+    assert_still_what_is_shipped(shipped, fresh, "run `python scripts/make_river_library.py` in apps/api", "river")

@@ -8,7 +8,9 @@ import pytest
 
 API = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(API / "scripts"))
+sys.path.insert(0, str(API / "tests"))
 
+from library_drift import assert_still_what_is_shipped  # noqa: E402
 from make_flop_library import BOARDS, MATCHUPS, solve_board  # noqa: E402
 
 LIBRARY = API.parent / "web" / "src" / "data" / "flop-library"
@@ -55,10 +57,4 @@ def test_a_board_still_solves_to_what_is_shipped():
     matchup = next(m for m in MATCHUPS if m.id == "sb-bb")
     shipped = load("sb-bb")["boards"][0]
     fresh = solve_board(matchup, BOARDS[0])
-    assert fresh["oop"] == shipped["oop"] and fresh["ip"] == shipped["ip"]
-    for name, node in shipped["nodes"].items():
-        assert fresh["nodes"][name]["actions"] == node["actions"], (
-            "the flop library is stale: run `python scripts/make_flop_library.py` in apps/api"
-        )
-        worst = max(abs(a - b) for r, s in zip(node["p"], fresh["nodes"][name]["p"]) for a, b in zip(r, s))
-        assert worst <= 3, f"{name}: a strategy moved by {worst} points; regenerate the flop library"
+    assert_still_what_is_shipped(shipped, fresh, "run `python scripts/make_flop_library.py` in apps/api")
