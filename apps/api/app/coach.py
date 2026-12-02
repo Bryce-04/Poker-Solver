@@ -232,7 +232,9 @@ class GeminiProvider:
         `contents` is Gemini's own shape (role + parts, including functionCall / functionResponse
         parts) and `tools` its function declarations. Returns the reply's parts, text and/or
         functionCall, unchanged, so the caller can send them back as they came (Gemini 3 needs its
-        thought signatures returned). `allow_tools=False` asks for text only.
+        thought signatures returned). `allow_tools=False` asks for text only. A reply the model ended
+        on purpose (finishReason STOP) with no text or calls comes back as it is, possibly empty:
+        after tool calls that's the model saying it has nothing to add.
 
         Same model list and rounds as `stream`. No thinking setting is sent: turning a description
         into a spot is where the model's reasoning helps, and nobody is watching words arrive.
@@ -272,12 +274,20 @@ class GeminiProvider:
                         all_transient = False
                     continue
                 try:
-                    parts = res.json()["candidates"][0]["content"]["parts"]
+                    candidate = res.json()["candidates"][0]
                 except (KeyError, IndexError, TypeError, ValueError):
-                    parts = None  # blocked, or no candidate at all
-                if parts and any(("text" in p and not p.get("thought")) or "functionCall" in p for p in parts):
+                    candidate = None  # blocked before answering, or no candidate at all
+                parts = ((candidate or {}).get("content") or {}).get("parts") or []
+                if any(("text" in p and not p.get("thought")) or "functionCall" in p for p in parts):
                     return parts
-                last, all_transient = f"{model}: empty answer", False
+                if (candidate or {}).get("finishReason") == "STOP":
+                    # The model finished on purpose with nothing (more) to say, which it often does
+                    # after its tool calls have shown the answer. That's a reply, not a failure: the
+                    # caller decides what to do with it, and another model wouldn't do better.
+                    return parts
+                reason = (candidate or {}).get("finishReason") or "no candidate"
+                last, all_transient = f"{model}: empty answer ({reason})", False
+                log.info("coach turn: %s", last)
             if not transient or attempt == self.rounds - 1:
                 break
             self._sleep(self.pause_s)
