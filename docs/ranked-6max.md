@@ -176,9 +176,8 @@ Only ranked, server-graded results appear, so a board entry means something.
 
 **What I need from the table-data side** (asked, not done by me; the rule is not to edit their files):
 1. **Nothing in `PracticeTable.tsx` until the `Felt` / `Feedback` extraction merges** (they already agreed to this).
-2. **A pure list of the close-call spots**, e.g. `closeCallSpots(): SpotRef[]`, exported from `practiceTable.ts`, with no
-   random numbers in it. Today the pool is only reachable through `dealHand(rng, filter)`. The ranked screen and the parity
-   test both need to enumerate it.
+2. ~~A pure list of the close-call spots~~ **Not needed after all.** The parity test (`lib/rankedPool.test.ts`) enumerates every
+   spot through the existing `nodeFor` and `isCloseCall`, so nothing new is required from `practiceTable.ts`.
 3. **A heads-up before they change the dealing rules or the charts.** A change to either changes the right answers, so the
    Python grader and the fixture must change with it (the parity test will fail loudly if not).
 
