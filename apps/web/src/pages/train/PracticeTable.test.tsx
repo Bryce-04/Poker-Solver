@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PracticeTable } from "./PracticeTable";
 import { TrainPage } from "../TrainPage";
+import { MATCHUP_IDS, loadLibrary } from "../../lib/flopLibrary";
 import { actionLabel, applyAction, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
 import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../../lib/api";
 import { localRank, pendingCount } from "../../lib/decisionLog";
@@ -238,6 +239,12 @@ describe("the rank", () => {
 
 describe("the flop", () => {
   const GUEST_KEY = "poker-solver.rank.v1";
+  // Each matchup's solved flops are a ~1 MB file loaded on demand. Load them before the tests so a slow machine (CI)
+  // is not racing the import against a findBy timeout.
+  beforeAll(async () => {
+    await Promise.all(MATCHUP_IDS.map(loadLibrary));
+  }, 60_000);
+  const FLOP_WAIT = { timeout: 10_000 };
   const decisions = () => JSON.parse(window.localStorage.getItem(GUEST_KEY) as string).decisions;
 
   /** A seed whose first "Defending" hand is a call that goes to a flop the library has solved. */
@@ -256,7 +263,7 @@ describe("the flop", () => {
     await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
     expect(screen.getByRole("button", { name: /skip to the next hand/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
-    const board = await screen.findByLabelText(/^the flop$/i);
+    const board = await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
     expect(within(board).getAllByRole("img")).toHaveLength(3);
     const mine = within(screen.getByLabelText(/your hand/i)).getAllByRole("img");
     expect(mine).toHaveLength(2);
@@ -273,7 +280,7 @@ describe("the flop", () => {
     render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
     await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
     await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
-    await screen.findByLabelText(/^the flop$/i);
+    await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
     expect(pendingCount(null)).toBe(1); // the preflop answer only
     await user.click(document.querySelector(".train__choice") as HTMLElement);
     expect(screen.getByLabelText(/what the solver does with this hand/i)).toBeInTheDocument();
@@ -290,13 +297,13 @@ describe("the flop", () => {
     const user = userEvent.setup();
     renderTable("flop");
     expect(screen.queryByLabelText(/the table/i)).not.toBeInTheDocument();
-    await screen.findByLabelText(/^the flop$/i);
+    await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
     expect(screen.getByText(/on the flop/i)).toBeInTheDocument();
     await user.click(document.querySelector(".train__choice") as HTMLElement);
     expect(decisions()).toHaveLength(1);
     expect(decisions()[0]).toMatchObject({ source: "drill" });
     await user.click(screen.getByRole("button", { name: /next hand/i }));
-    await screen.findByLabelText(/^the flop$/i); // another flop, not a preflop table
+    await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT); // another flop, not a preflop table
     expect(screen.getByLabelText(/session score/i)).toHaveTextContent(/of 1 right/);
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { Spot } from "@poker-solver/schema";
@@ -669,7 +669,8 @@ describe("phone Solve -- the result", () => {
     );
     onTitle.mock.lastCall?.[0].onBack();
     expect(await screen.findByRole("heading", { name: "Ready to solve" })).toBeInTheDocument();
-    expect(onTitle).toHaveBeenLastCalledWith(null);
+    // The title clears one render after the heading appears, so wait for it (it raced on a slow machine).
+    await waitFor(() => expect(onTitle).toHaveBeenLastCalledWith(null));
   });
 
   it("leads with a sentence and the range's mix, then the chart", async () => {
