@@ -2,9 +2,12 @@ import { gradeAction } from "./drill";
 import {
   CLOSE_TOP,
   MATCHUP_IDS,
+  SINGLE_RAISED_IDS,
+  THREE_BET_IDS,
   dealFlop,
   dealRiver,
   dealTurn,
+  describeMatchup,
   followUp,
   hasNextLibrary,
   hasTurnLibrary,
@@ -12,6 +15,7 @@ import {
   loadRiverLibrary,
   loadTurnLibrary,
   matchupFor,
+  pickMatchupId,
   randomFlop,
   type FlopDeal,
   type FlopLibrary,
@@ -39,11 +43,38 @@ describe("the matchups", () => {
       ["HJ", "BTN", "hj-btn"], ["CO", "BTN", "co-btn"], ["CO", "SB", "co-sb"], ["BTN", "SB", "btn-sb"],
     ];
     for (const [opener, defender, id] of solved) expect(matchupFor(opener as never, defender as never), id).toBe(id);
+    for (const [opener, defender, id] of solved) expect(matchupFor(opener as never, defender as never, true), `${id} 3-bet`).toBe(`${id}-3b`);
     expect(matchupFor("BB", "BTN")).toBeNull();
     expect(matchupFor("UTG", "BTN")).toBeNull(); // not a pair the charts have
-    expect(MATCHUP_IDS).toHaveLength(9);
-    expect([...MATCHUP_IDS].sort()).toEqual(solved.map(([, , id]) => id).sort());
+    expect(matchupFor("UTG", "BTN", true)).toBeNull();
+    expect(SINGLE_RAISED_IDS).toHaveLength(9);
+    expect(THREE_BET_IDS).toHaveLength(9);
+    expect(MATCHUP_IDS).toHaveLength(18);
+    expect([...SINGLE_RAISED_IDS].sort()).toEqual(solved.map(([, , id]) => id).sort());
+    expect([...THREE_BET_IDS].sort()).toEqual(solved.map(([, , id]) => `${id}-3b`).sort());
   });
+
+  it("describes a matchup in words, and picks single-raised pots three times in four for the Flops mode", () => {
+    expect(describeMatchup("btn-bb")).toBe("BTN vs BB single-raised pot");
+    expect(describeMatchup("hj-btn-3b")).toBe("HJ vs BTN 3-bet pot");
+    const rng = mulberry32(4);
+    let threeBet = 0;
+    for (let i = 0; i < 4000; i++) if (pickMatchupId(rng).endsWith("-3b")) threeBet++;
+    expect(threeBet / 4000).toBeGreaterThan(0.2);
+    expect(threeBet / 4000).toBeLessThan(0.3);
+  });
+
+  it("a 3-bet pot's file has the 3-bet pot's pot and shallower stacks, with the opener's call range against the defender's 3-bet range", async () => {
+    for (const id of THREE_BET_IDS) {
+      const l = await lib(id);
+      expect(l.potBb, id).toBeGreaterThanOrEqual(18);
+      expect(l.potBb, id).toBeLessThanOrEqual(19.5);
+      expect(l.stackBb, id).toBe(91);
+      // Far fewer hands than a single-raised pot: only the 3-betting and calling ranges are left.
+      const single = await lib(id.replace(/-3b$/, ""));
+      expect(l.boards[0].ip.length + l.boards[0].oop.length, id).toBeLessThan(single.boards[0].ip.length + single.boards[0].oop.length);
+    }
+  }, 120_000);
 
   it("loads each file once, with 24 flops solved to the target", async () => {
     for (const id of MATCHUP_IDS) {
@@ -53,7 +84,7 @@ describe("the matchups", () => {
       expect(await lib(id)).toBe(l);
     }
     await expect(loadLibrary("nope")).rejects.toThrow();
-  }, 60_000); // nine files of about 0.4 to 1.3 MB each
+  }, 120_000); // eighteen files of up to 1.3 MB each
 });
 
 describe("dealing a hand onto a solved flop", () => {

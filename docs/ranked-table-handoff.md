@@ -48,8 +48,10 @@ Until that extraction is merged, the **table data** side will not edit `Practice
 
 ## What the table-data side is doing now (so you can plan around it)
 
-- **3-bet pots on the flop**: a flop library for each pair's 3-bet pot, so a hand that goes to a flop after a 3-bet is no longer
-  cut off. This adds ids like `btn-bb-3b` to `matchupFor`; `FlopSetup` and `Outcome.flop` keep the same shape.
+- **3-bet pots on the flop (done)**: a flop library for each pair's 3-bet pot, so a hand that goes to a flop after a 3-bet is no
+  longer cut off. `matchupFor(opener, defender, threeBet)` gives ids like `btn-bb-3b`; `FlopSetup` and `Outcome.flop` keep the same
+  shape. 4-bet pots still have no flop. Two one-line edits touched the shared screen (`PracticeTable.tsx` picks the Flops-mode
+  matchup with `pickMatchupId`; `FlopStep.tsx` names the pot with `describeMatchup`).
 - **Splitting the libraries into one file per flop**, so the data is small to load. `loadLibrary` and `dealFlop` will keep their
   names but may become asynchronous in one more step; I will say so in the PR.
 - Nothing in the rank files, the Train hub, or `PracticeTable.tsx`.

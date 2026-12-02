@@ -6,6 +6,27 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — 3-bet pots on the flop
+
+Status: **proposed**.
+
+**What.** After a 3-bet that is called, the hand goes to a solved flop, whichever of you made the 3-bet (you 3-bet and the opener
+calls, or you open, the other seat 3-bets and you call). The flop library gets a 3-bet version of each of the nine pairs
+(`btn-bb-3b`, `hj-btn-3b`, ...): `make_flop_library.py`'s `three_bet_version` gives the opener its call-a-3-bet range and the
+defender its 3-betting range (`call_vs_3bet_range`, `three_bet_range`), the pot as 9bb each plus the blinds that folded (18.0 to
+19.5bb) and 91bb behind. All 18 libraries are solved to the 0.5%-of-pot target (0.1 to 0.4 MB each, because the ranges are narrow).
+`matchupFor(opener, defender, threeBet)` and `describeMatchup` name them; the Flops mode picks a 3-bet pot one time in four.
+
+**Result.** Following right answers through any re-raise, **65% of played hands now reach a solved flop** (47% single-raised, 17%
+3-bet pots), up from 48%; 2.5% reach a 4-bet pot, which still has none ("Practice only deals a flop for a single-raised or 3-bet
+pot"), and the rest are hands where the bots fold. Turn and river are still only for single-raised BTN vs BB pots.
+
+**Limits.** A hand you 3-bet or call with that is not in the library's range (a wrong answer) has no flop, as before. 4-bet pots
+(stacks about 78bb, pot about 45bb) are not solved. Tests: `matchupFor` for all 18, the 3-bet pot files' pots and stacks, every
+pair's 3-bet-called flop in both directions, and the 4-bet pot ending with its message.
+
+---
+
 ## 2026-12-02 — Practice table: deal the spot first, so about half the hands are plays
 
 Status: **proposed** (a request after playing it: "an obvious-fold simulator").

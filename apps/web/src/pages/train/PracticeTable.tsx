@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PlayingCard } from "../../components/PlayingCard/PlayingCard";
 import type { Grade } from "../../lib/drill";
 import {
-  MATCHUP_IDS,
+  pickMatchupId,
   dealFlop,
   followUp,
   hasNextLibrary,
@@ -167,7 +167,7 @@ export function PracticeTable({
   function startRandomFlop() {
     const token = ++latest.current;
     setFlop({ status: "loading" });
-    return loadLibrary(MATCHUP_IDS[Math.floor(rng() * MATCHUP_IDS.length)])
+    return loadLibrary(pickMatchupId(rng))
       .then((lib) => randomFlop(lib, rng))
       .catch(() => null)
       .then((deal) => showFlop(deal, token, "all"));

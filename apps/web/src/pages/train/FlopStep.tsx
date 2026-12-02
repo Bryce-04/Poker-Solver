@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PlayingCard } from "../../components/PlayingCard/PlayingCard";
 import { actionText, formatBb, gradeAction, type DrillAction, type Grade } from "../../lib/drill";
-import type { FlopDeal, FollowUp } from "../../lib/flopLibrary";
+import { describeMatchup, type FlopDeal, type FollowUp } from "../../lib/flopLibrary";
 import { CoachPanel } from "./CoachPanel";
 import "../TrainPage.css";
 import "./PracticeTable.css";
@@ -105,7 +105,7 @@ export function FlopStep({
             ))}
           </ul>
           <p className="train__hint">
-            Solved for the {deal.setup.matchup.toUpperCase().replace("-", " vs ")} single-raised pot at 100bb, from the app's approximate
+            Solved for the {describeMatchup(deal.setup.matchup)} at 100bb, from the app's approximate
             ranges{street === "flop" ? "" : ", with each player's range narrowed by how they played the earlier street"}. The percentages are the solver's; it often mixes, so more than one play can be right.
           </p>
 

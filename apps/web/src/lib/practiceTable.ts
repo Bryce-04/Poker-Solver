@@ -118,7 +118,7 @@ export interface Outcome {
 const bb = (n: number) => `${n}bb`;
 
 /** Said when a hand goes to a flop that practice does not deal: only single-raised pots have solved flops. */
-const NO_FLOP = " Practice only deals a flop for a single-raised pot, so this hand ends here.";
+const NO_FLOP = " Practice only deals a flop for a single-raised or 3-bet pot, so this hand ends here.";
 
 function freshTable(): TableState {
   return {
@@ -531,8 +531,8 @@ export function dealHand(
 // --- acting -----------------------------------------------------------------------------------
 
 /** The flop for a single-raised pot the library has solved (3-bet and 4-bet pots are not), else null. */
-function flopSetup(deal: Deal, opener: Seat, defender: Seat, hero: Seat): FlopSetup | null {
-  const matchup = matchupFor(opener, defender);
+function flopSetup(deal: Deal, opener: Seat, defender: Seat, hero: Seat, threeBet = false): FlopSetup | null {
+  const matchup = matchupFor(opener, defender, threeBet);
   if (!matchup) return null;
   const villain = hero === opener ? defender : opener;
   return { matchup, heroSeat: hero, villainSeat: villain, heroCards: deal.hands[hero], villainCards: deal.hands[villain] };
@@ -595,7 +595,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
     }
     if (pair.callVs3.includes(botHand)) {
       table = call(table, opener, THREE_BET_TO);
-      return end(table, `${The(opener)} called your 3-bet with ${botHand}, and it goes to a flop.${NO_FLOP}`);
+      return end(table, `${The(opener)} called your 3-bet with ${botHand}, and you see a flop.`, flopSetup(deal, opener, hero, hero, true));
     }
     table = fold(table, opener);
     return end(table, `${The(opener)} folded ${botHand} to your 3-bet, and you win the pot.`);
@@ -605,7 +605,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
     const defender = node.opponent as Seat;
     if (action === "call") {
       table = call(table, hero, THREE_BET_TO, "You");
-      return end(table, `You call the 3-bet and go to a flop against ${the(defender)}.${NO_FLOP}`);
+      return end(table, `You call the 3-bet. You see a flop against ${the(defender)}.`, flopSetup(deal, hero, defender, hero, true));
     }
     table = raise(table, hero, FOUR_BET_TO, "4-bet", "You");
     const pair = pairFor(hero, defender) as PairRanges;
