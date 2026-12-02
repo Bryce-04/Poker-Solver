@@ -31,7 +31,8 @@ import {
   type ClockState,
 } from "../../lib/rankedClock";
 import { clearHeld, readHeld, readRelaxed, saveHeld, writeRelaxed } from "../../lib/rankedHeld";
-import { changeText, describeChange, placingLeft, tierProgress } from "../../lib/rankView";
+import { placingLeft, tierProgress } from "../../lib/rankView";
+import type { RankSnapshot } from "../../lib/rank";
 import { RankedReview } from "./RankedReview";
 import { Felt } from "./tableParts";
 import "../TrainPage.css";
@@ -239,6 +240,15 @@ function Start({
         )}
       </section>
 
+      {notice && <p className="train__text" role="status">{notice}</p>}
+      <div className="train__actions">
+        <button type="button" className="train__primary" onClick={onBegin} disabled={capped} autoFocus>
+          Start a set
+        </button>
+      </div>
+      {capped && <p className="train__hint">That's the limit of ranked sets for today. Practice any time, and come back tomorrow.</p>}
+      {ready && !capped && <p className="train__hint">{ready.setsToday} of {ready.maxSetsPerDay} sets today.</p>}
+
       <ul className="rk-rules">
         <li>
           <strong>15 hands,</strong> about five minutes.
@@ -259,15 +269,6 @@ function Start({
         <span>Relaxed clock (double the time)</span>
       </label>
 
-      {notice && <p className="train__text" role="status">{notice}</p>}
-
-      <div className="train__actions">
-        <button type="button" className="train__primary" onClick={onBegin} disabled={capped} autoFocus>
-          Start a set
-        </button>
-      </div>
-      {capped && <p className="train__hint">That's the limit of ranked sets for today. Practice any time, and come back tomorrow.</p>}
-      {ready && !capped && <p className="train__hint">{ready.setsToday} of {ready.maxSetsPerDay} sets today.</p>}
       <p className="train__hint">
         Scores are graded by the server, but the charts are in the app, so this isn't proctored. It also rates preflop only,
         against the app's approximate charts.
@@ -382,7 +383,7 @@ function Playing({
   const bank = inBank(clock);
   const fraction = bank ? clock.bankLeftMs / cfg.bankMs : clock.spotLeftMs / cfg.perSpotMs;
   return (
-    <div className="train practice rk">
+    <div className="train practice rk rk-play">
       <div className="train__bar">
         <button type="button" className="train__back" onClick={onLeave} aria-label="Leave this set (you can pick it up again for 30 minutes)">
           ← Leave
@@ -492,10 +493,15 @@ function Submitting({
   );
 }
 
+/** The Ranked rating in one line: your tier and form, or how far through placing you are. */
+function ratedLine(rating: RankSnapshot): string {
+  const p = tierProgress(rating);
+  return p ? `${p.label} · ${p.form}%` : `${rating.placement.done} of ${rating.placement.needed} ranked hands to place`;
+}
+
 // --- the result and the review -----------------------------------------------------------------------
 
 function Result({ set, submit, onAgain, onExit }: { set: RankedSet; submit: RankedSubmit; onAgain: () => void; onExit: () => void }) {
-  const ratedChange = changeText(describeChange(submit.rankedBefore, submit.rankedAfter), submit.rankedAfter);
   return (
     <div className="train practice rk">
       <div className="train__bar">
@@ -516,7 +522,7 @@ function Result({ set, submit, onAgain, onExit }: { set: RankedSet; submit: Rank
 
       <RankChange before={submit.rankBefore} after={submit.rankAfter} />
       <p className="train__hint rk-rated" aria-label="Ranked rating">
-        <strong>Ranked rating:</strong> {ratedChange.headline}. {ratedChange.detail}
+        <strong>Ranked rating:</strong> {ratedLine(submit.rankedAfter)}
       </p>
 
       <div className="train__actions">

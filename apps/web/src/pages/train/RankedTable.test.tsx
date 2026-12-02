@@ -302,7 +302,8 @@ describe("sending the set", () => {
     expect(await screen.findByText(/^of 15$/)).toBeInTheDocument();
     // The rank change comes from the result itself (nothing is synced for it).
     expect(within(screen.getByRole("region", { name: "Your rank" })).getByText(/placement: 15 of 20/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/ranked rating/i)).toBeInTheDocument();
+    // One clear line for the Ranked rating (the personal rank change is the panel above it, so nothing is said twice).
+    expect(screen.getByLabelText(/ranked rating/i).textContent).toMatch(/Ranked rating:\s*15 of 20 ranked hands to place$/);
     expect(readHeld(ACCOUNT, "set-1")).toEqual([]); // cleared once the server has it
   });
 
