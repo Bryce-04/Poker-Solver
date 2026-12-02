@@ -6,6 +6,16 @@ not). The team has **not agreed to it yet**: ranked play was already on their pl
 (`docs/decisions.md`), so it needs a yes from the people who own the Train tab (wendling, Bryce) before it
 merges. It is on its own branch, so going back to `main` costs nothing.
 
+> **Update (2026-12-02): two separate ratings replace the single blended Rank described below.** There is now a **Drill**
+> rating (flop and beyond, graded against the solver in the app; source `drill`) and a **Ranked** rating (preflop, graded by the
+> server in ranked sets; source `ranked`), each with its own placement, window and **its own tier floors** (Drill 45 / 60 / 75 / 88;
+> Ranked 55 / 68 / 80 / 90, from `apps/api/scripts/rank_calibration.py`). **The practice table's preflop hands are no longer rated**
+> (the 0.5 weight in sections 3 and 12 is superseded). The numbers behind it: random play scores about 33 on the Drill and 41 in
+> ranked, and playing the solver's own mix scores about 82 on the Drill (it mixes) and 100 in ranked (one right answer), so one scale
+> meant different things on each. `GET /rank` returns both as `tracks` and keeps the Drill's fields at the top level for older apps.
+> Where the sections below say "the rank", read "the Drill rating"; the design and reasoning in `docs/decisions.md` (2026-12-02)
+> and `docs/ranked-6max.md` section 6 are current. The rest of this document describes the first version and is kept as history.
+
 The next piece, a ranked mode for the 6-max table with server-graded sets and a leaderboard, is designed in
 `docs/ranked-6max.md` (who owns which files: `docs/ranked-table-handoff.md`).
 

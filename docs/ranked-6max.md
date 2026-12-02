@@ -116,17 +116,20 @@ within the 64-character limit), points 1 or 0, `decided_at` = the submit time. `
   the usual "change both together").
 - **One formula fix.** Today a spot counts once per UTC day *across all sources*, so practicing a spot this morning would
   zero the same spot dealt in a ranked set tonight. The dedupe key becomes `(source, spot, day)`.
-- **Two numbers, and this one is a real decision (§12 Q4).** The personal **Rank** counts everything, including the
-  trust-based Drill and Practice decisions. A public board must not rank by those, so the board uses a **Ranked rating**:
-  the same formula over **ranked-source decisions only** (last 50, same tier floors, shown after 30 decisions, two sets).
-  It's the same shield and tiers, labeled differently. The alternative, one number only, would let unverified decisions
-  into a public ranking.
-- **Practice stays at 0.5.** The team chose that on purpose; revisit it with real data.
-- **Calibration** (`scripts/rank_calibration.py`) gains a `ranked` session (all close calls, weight 1) so the floors stay honest.
+- **Two separate ratings, not one blended Rank (built).** The **Drill** rating (flop and beyond, graded against the solver in
+  the app) and the **Ranked** rating (preflop, graded by the server). They are not combined: the same skill scores differently on
+  each (random play scores about 33 on the Drill and 41 in ranked; playing the solver's own mix scores about 82 on the Drill and
+  100 in ranked), so each has its own tier floors (Drill 45 / 60 / 75 / 88, Ranked 55 / 68 / 80 / 90, from the calibration), and
+  only Ranked, being server-graded, can ever feed a public board. See `docs/decisions.md` (2026-12-02, "Two separate ratings").
+- **Practice is not rated** (changed from 0.5). Practice is for learning and Ranked is the test, so the practice table's preflop
+  hands count toward neither rating; the formula ignores them and the app no longer records them. Its postflop steps are graded
+  against the solver and still count toward the Drill rating. *This reverses a choice the team made on purpose* (the table counted
+  at 0.5), so it needs their agreement before this merges.
+- **Calibration** (`scripts/rank_calibration.py`) simulates ranked sets as the server deals them (and the Drill deck) and prints, per track, the share of 50-decision windows in each tier, so each track's floors come from data.
 
 ## 7. Screens (`pages/train/RankedTable.tsx`, its CSS and tests)
 
-1. **Start.** Your rank and Ranked rating, the rules in four lines (15 hands, 15 s each, no answers until the end, counts
+1. **Start.** Your Ranked rating, the rules in four lines (15 hands, 15 s each, no answers until the end, counts
    fully), the best recent set, and **Start**. Signed out: "Ranked needs an account" with the sign-in button. Cold server
    (Render's free tier sleeps): a "Waking the server" state, and the clock only starts once the hands are on screen.
 2. **Playing.** The table (reusing the extracted `Felt`), the question, the options, a clock ring and the bank. After you
@@ -202,8 +205,8 @@ Only ranked, server-graded results appear, so a board entry means something.
 
 ## 12. What was decided while building (defaults taken, easy to change)
 
-- **Set length 15**, clock **15 s plus a 30 s bank**, a **relaxed clock** option (double), **sign-in required**, **two numbers**
-  (Rank and Ranked rating), **practice stays at 0.5**, **10 sets a day**, a set **expires after 30 minutes**. Each is a
+- **Set length 15**, clock **15 s plus a 30 s bank**, a **relaxed clock** option (double), **sign-in required**, **two separate ratings**
+  (Drill and Ranked), **practice not rated**, **10 sets a day**, a set **expires after 30 minutes**. Each is a
   constant in `app/routes/ranked.py` or `app/ranked.py`.
 - **All four kinds are in v1** (not only opens and defends), because the web engine's `nodeFor` and `isCloseCall` already
   handle `vs-3bet` and `vs-4bet`, so the parity fixture covers them.
@@ -242,8 +245,8 @@ charts; the leaderboard is not built.
 2. **The clock.** 15 s plus a 30 s bank, and a relaxed option. Is a clock right at all for a learning app, or should it be
    opt-in "Blitz"?
 3. **Sign-in required for Ranked.** Yes (§1). Agreed?
-4. **One rank or two** (§6). I propose Rank (personal, everything) plus Ranked rating (public, server-graded only).
-5. **Practice weight** stays 0.5?
+4. ~~One rank or two?~~ **Decided (2026-12-02): two separate ratings, no blended Rank** (§6).
+5. **Practice is not rated** (it was 0.5): this reverses the team's own choice, so it needs their yes.
 6. **Leaderboard names and moderation.** The rules in §8 are a first guess; who handles a bad name?
 7. **Abandoned sets** (§4): no decisions counted but capped at 10 deals a day. Too lenient, or too strict?
 8. **Render.** Can the API's image grow (the postflop libraries are about 19 MB) when we get to postflop sets?

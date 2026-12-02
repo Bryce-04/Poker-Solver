@@ -6,6 +6,49 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — Two separate ratings: Drill and Ranked (and Practice isn't rated)
+
+Status: **proposed** (on branch `ranked-6max`, not merged). Supersedes the single blended Rank in the 2026-12-01 "Rank" entry.
+
+**What.** There are now two ratings, each from one kind of decision, with its own placement, window and tier floors, and no
+blended number:
+- **Drill**: flop, turn and river decisions graded against the solver (the Drill, and the practice table's postflop steps).
+- **Ranked**: preflop decisions in ranked sets, dealt and graded by the server against the reference charts.
+- **The practice table's preflop hands are not rated.** Practice is for learning and Ranked is the test. The formula ignores
+  source `table`, the app no longer records it, and `POST /rank/decisions` accepts and drops it so an older app's upload doesn't fail.
+
+**Why.** `apps/api/scripts/rank_calibration.py` shows the two are on different scales: a random player scores about 33 on the Drill
+and 41 on ranked sets, and a player who plays the solver's own mix scores about 82 on the Drill (the solver mixes, so the best
+single action isn't always the mix) but 100 on ranked (one right answer). With one set of floors, guessing could reach Silver on the
+6-max side and the same skill landed a tier higher there. They also test different skills (flop play against the solver, preflop
+chart knowledge), only ranked is server-graded (so only it can feed a public board), and two near-identical numbers on different
+screens were already being confused (a player asked which of "54%" and "56.7%" was which).
+
+**Choices.**
+- **Floors per track**, from the simulation: Drill 45 / 60 / 75 / 88; Ranked 55 / 68 / 80 / 90. A random player stays Bronze (97 to
+  98% of windows), a player who is right 60% of the time is mostly Gold, 75% Platinum, 90% Diamond, on both.
+- **The API stays compatible.** `GET /rank` and `POST /rank/decisions` return `tracks: {drill, ranked}` and keep the Drill rating's
+  fields at the top level, so a web app deployed before the split keeps working; the new app reads `tracks`, and the app parses an
+  older flat reply too.
+- **The Train card shows both**, Ranked first and the Drill second, each with its own button and states. Ranked says it needs an
+  account (signed out) or a connection (offline) instead of showing numbers it can't know. A ranked set's result shows the Ranked
+  rating change once.
+- **No migration.** The `decisions` table already records the source.
+
+**This reverses a choice the team made on purpose.** The practice table counted at half weight, and wendling kept it there after
+calibrating with it. It is the part of this change that most needs the team's agreement, and it is one line to undo in the app
+(`PracticeTable.tsx`'s record call) and in `SOURCE_WEIGHT`.
+
+**Verified.** `pnpm check:web` (797 tests); 112 server tests for the rating, the routes and ranked sets; the formula's 26 shared
+cases agree in both languages (each checked by hand; the generator is in the repo and a test fails if the file drifts); 36 checks in
+Chrome against the real API and a local database for ranked play, and 18 for the signed-in Drill rating, including: the two ratings
+are separate over real HTTP, `GET /rank` still has the old fields, and an older app's practice-table decisions are accepted but rate
+and store nothing.
+
+**Not done.** A real phone and first-time users. Existing production rows with source `table` stay in the database, ignored.
+
+---
+
 ## 2026-12-02 — 3-bet pots on the flop
 
 Status: **proposed**.
