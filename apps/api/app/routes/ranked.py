@@ -85,8 +85,6 @@ class SubmitOut(BaseModel):
     results: list[ResultOut]
     correct: int
     total: int
-    rank_before: RankSnapshot
-    rank_after: RankSnapshot
     ranked_before: RankSnapshot
     ranked_after: RankSnapshot
 
@@ -197,11 +195,11 @@ def list_sets(user: UUID = Depends(current_user_id), db: Session = Depends(get_d
 
 @router.get("/rating")
 def get_rating(user: UUID = Depends(current_user_id), db: Session = Depends(get_db)) -> RatingOut:
-    """The Ranked rating (decisions graded by the server only), and how many sets were dealt in the last day."""
+    """The Ranked rating (decisions the server graded), and how many sets were dealt in the last day."""
     dealt_today = db.scalar(
         select(func.count()).select_from(RankedSetRow).where(RankedSetRow.user_id == user, RankedSetRow.dealt_at > _now_ms() - DAY_MS)
     )
-    return RatingOut(ranked=snapshot_for(db, user, ranked_only=True), sets_today=dealt_today or 0, max_sets_per_day=MAX_SETS_PER_DAY)
+    return RatingOut(ranked=snapshot_for(db, user, "ranked"), sets_today=dealt_today or 0, max_sets_per_day=MAX_SETS_PER_DAY)
 
 
 @router.post("/sets/{set_id}/submit")
@@ -212,7 +210,7 @@ def submit_set(
     db: Session = Depends(get_db),
 ) -> SubmitOut:
     """Grades the answers against the spots the server dealt, records them as ranked decisions, and returns the result
-    with the rank before and after. A set can be submitted once; an expired set cannot be submitted."""
+    with the Ranked rating before and after. A set can be submitted once; an expired set cannot be submitted."""
     row = _own_set(db, user, set_id)
     now = _now_ms()
     status = _status(row, now)
@@ -248,8 +246,7 @@ def submit_set(
         results.append(ResultOut(spot=i, action=action, correct=action is not None and action == best, best=best))
     n_correct = sum(1 for r in results if r.correct)
 
-    rank_before = snapshot_for(db, user)
-    ranked_before = snapshot_for(db, user, ranked_only=True)
+    ranked_before = snapshot_for(db, user, "ranked")
 
     # Claim the set first: of two racing submits, only one flips submitted_at from null, and the other is refused.
     claimed = db.execute(
@@ -281,8 +278,6 @@ def submit_set(
         results=results,
         correct=n_correct,
         total=len(spots),
-        rank_before=rank_before,
-        rank_after=snapshot_for(db, user),
         ranked_before=ranked_before,
-        ranked_after=snapshot_for(db, user, ranked_only=True),
+        ranked_after=snapshot_for(db, user, "ranked"),
     )

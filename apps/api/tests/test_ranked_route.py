@@ -172,21 +172,23 @@ def test_a_set_you_never_finished_still_grades_what_you_answered(auth_headers):
     assert out["correct"] == 5 and out["total"] == ranked.SET_SIZE
 
 
-def test_the_result_carries_the_rank_before_and_after_and_the_ranked_rating(auth_headers):
+def test_the_result_carries_the_ranked_rating_before_and_after(auth_headers):
     body = deal(auth_headers).json()
     out = submit(body["id"], answers(body), auth_headers).json()
-    assert out["rank_before"]["counted"] == 0 and out["rank_after"]["counted"] == ranked.SET_SIZE
     assert out["ranked_before"]["counted"] == 0 and out["ranked_after"]["counted"] == ranked.SET_SIZE
-    assert out["rank_after"]["tier"] is None  # 15 of the 20 it takes to place
+    assert out["ranked_after"]["track"] == "ranked"
+    assert out["ranked_after"]["tier"] is None  # 15 of the 20 it takes to place
+    assert "rank_before" not in out and "rank_after" not in out  # there is no blended rank any more
 
 
-def test_ranked_sets_count_at_full_weight_in_the_rank_and_in_the_ranked_rating(auth_headers, user_id):
+def test_ranked_sets_feed_the_ranked_rating_and_only_that(auth_headers, user_id):
     for _ in range(2):  # two sets: 30 decisions, so the ranked rating is placed
         body = deal(auth_headers).json()
         out = submit(body["id"], answers(body), auth_headers).json()
-    assert out["rank_after"]["tier"] == "diamond" and out["rank_after"]["form"] == 100.0
-    assert out["ranked_after"]["tier"] == "diamond"
-    assert client.get("/rank", headers=auth_headers).json() == out["rank_after"]
+    assert out["ranked_after"]["tier"] == "diamond" and out["ranked_after"]["form"] == 100.0
+    ratings = client.get("/rank", headers=auth_headers).json()["tracks"]
+    assert ratings["ranked"] == out["ranked_after"]
+    assert ratings["drill"]["counted"] == 0  # a perfect ranked record does not touch the Drill rating
     assert client.get("/ranked/rating", headers=auth_headers).json()["ranked"] == out["ranked_after"]
 
 
@@ -198,7 +200,7 @@ def test_the_ranked_rating_ignores_decisions_the_app_graded(auth_headers):
     assert client.post("/rank/decisions", json={"decisions": posted}, headers=auth_headers).status_code == 200
     rating = client.get("/ranked/rating", headers=auth_headers).json()
     assert rating["ranked"]["counted"] == 0  # a perfect Drill record does not touch the public rating
-    assert client.get("/rank", headers=auth_headers).json()["counted"] == 20
+    assert client.get("/rank", headers=auth_headers).json()["tracks"]["drill"]["counted"] == 20
 
 
 def test_a_set_can_be_submitted_once(auth_headers, user_id):
