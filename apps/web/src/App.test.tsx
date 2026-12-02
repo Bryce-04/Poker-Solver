@@ -250,6 +250,17 @@ describe('<App />', () => {
       expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
     })
 
+    it("opens the course's first lesson from the sidebar's guide card", async () => {
+      const user = userEvent.setup()
+      window.history.pushState({}, '', '/solve')
+      render(<App />)
+      await user.click(screen.getByRole('link', { name: /new to poker strategy/i }))
+      expect(window.location.pathname).toBe('/train')
+      expect(window.location.search).toBe('?lesson=positions')
+      // The lesson is playing, not the hub's list of lessons.
+      expect(screen.queryByRole('heading', { name: /^lessons$/i })).not.toBeInTheDocument()
+    })
+
     it('opens the sign-in form from the sidebar', async () => {
       const user = userEvent.setup()
       render(<App />)
