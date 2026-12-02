@@ -11,7 +11,6 @@ import {
   randomFlop,
   type FlopDeal,
   type FlopLibrary,
-  type FlopSetup,
 } from "../../lib/flopLibrary";
 import {
   SEATS,
@@ -49,6 +48,8 @@ const SLOTS = [
   { left: 89, top: 26 },
   { left: 89, top: 70 },
 ];
+
+type Offer = { status: "loading" } | { status: "ready"; deal: FlopDeal } | { status: "none" } | { status: "error" };
 
 const fmt = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
@@ -118,14 +119,30 @@ export function PracticeTable({
     }
   }
 
-  function startFlop(setup: FlopSetup) {
-    const token = ++latest.current;
-    setFlop({ status: "loading" });
+  // After a preflop answer that goes to a flop, the flop is looked up straight away, so "Continue" is only offered when there
+  // is one. A hand the solver's range does not hold (you called with 74o) has no solved flop; saying so beats dealing a new
+  // hand when the button is tapped.
+  const [offer, setOffer] = useState<Offer | null>(null);
+  useEffect(() => {
+    const setup = outcome?.flop;
+    if (!setup) {
+      setOffer(null);
+      return;
+    }
+    let live = true;
+    setOffer({ status: "loading" });
     loadLibrary(setup.matchup)
       .then((lib) => dealFlop(lib, setup, rng))
-      .catch(() => null)
-      .then((deal) => showFlop(deal, token, filter));
-  }
+      .then((deal) => {
+        if (live) setOffer(deal ? { status: "ready", deal } : { status: "none" });
+      })
+      .catch(() => {
+        if (live) setOffer({ status: "error" });
+      });
+    return () => {
+      live = false;
+    };
+  }, [outcome, rng]);
 
   // The library for the street after the one on screen is fetched as soon as it shows, so that when you answer, the next
   // street is already known to exist (and "Continue" is only offered when it does).
@@ -254,7 +271,11 @@ export function PracticeTable({
             picked={picked as Action}
             onNext={() => newHand()}
             onContinue={keepGoing}
-            onFlop={startFlop}
+            offer={offer}
+            onFlop={(deal) => {
+              latest.current++;
+              setFlop({ status: "ready", deal });
+            }}
           />
         )}
       </section>
@@ -309,6 +330,7 @@ function Feedback({
   picked,
   onNext,
   onContinue,
+  offer,
   onFlop,
 }: {
   node: HeroNode;
@@ -317,7 +339,8 @@ function Feedback({
   picked: Action;
   onNext: () => void;
   onContinue: () => void;
-  onFlop: (setup: FlopSetup) => void;
+  offer: Offer | null;
+  onFlop: (deal: FlopDeal) => void;
 }) {
   const bestLabel = actionLabel(node, outcome.best);
   // What the bots did in answer to you: the log lines after your action.
@@ -333,6 +356,15 @@ function Feedback({
       <p className="train__text">{outcome.explanation}</p>
       {after.length > 0 && <p className="train__hint practice__log">{after.join(" · ")}</p>}
       {outcome.summary && <p className="train__text practice__summary">{outcome.summary}</p>}
+      {outcome.flop && offer?.status === "none" && (
+        <p className="train__text practice__summary">
+          There is no solved flop for {node.hand} in this pot: it is not in the solver's range for the {outcome.flop.heroSeat}, so
+          there is nothing to grade on the flop. Hands you would not play preflop have none.
+        </p>
+      )}
+      {outcome.flop && offer?.status === "error" && (
+        <p className="train__text practice__summary">The flop data did not load, so this hand ends here.</p>
+      )}
 
       <CoachPanel
         key={`${node.kind}-${node.hand}-${node.seat}-${node.table.log.length}`}
@@ -352,10 +384,19 @@ function Feedback({
           <button type="button" className="train__primary" onClick={onContinue} autoFocus>
             Continue: {nextLabel(outcome.next)}
           </button>
-        ) : outcome.flop ? (
+        ) : outcome.flop && offer?.status === "ready" ? (
           <>
-            <button type="button" className="train__primary" onClick={() => onFlop(outcome.flop as FlopSetup)} autoFocus>
+            <button type="button" className="train__primary" onClick={() => onFlop(offer.deal)} autoFocus>
               Continue: see the flop
+            </button>
+            <button type="button" className="train__chip" onClick={onNext}>
+              Skip to the next hand
+            </button>
+          </>
+        ) : outcome.flop && (offer === null || offer.status === "loading") ? (
+          <>
+            <button type="button" className="train__primary" disabled>
+              Dealing the flop…
             </button>
             <button type="button" className="train__chip" onClick={onNext}>
               Skip to the next hand
