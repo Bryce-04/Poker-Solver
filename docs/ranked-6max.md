@@ -1,6 +1,8 @@
 # Ranked 6-max: a test you can't redo, graded by the server
 
-Status: **proposed** (2026-12-02), not yet agreed with the team.
+Status: **built on branch `ranked-6max`, not merged** (2026-12-02). Steps 0 to 4 of section 11 are done and checked end
+to end; the leaderboard (section 8), promotion sets and postflop spots are not built. The team has not agreed to it yet.
+See section 13 for what was verified and what was not.
 Audience: anyone (or any Claude Code session) building it, and wendling, who owns the dealing and the solved data.
 Read first: `docs/rank-mvp.md` (the rating, the tiers, the once-per-day rule) and `docs/ranked-table-handoff.md`
 (who owns which files). This doc is the **ranked** side of that split.
@@ -18,7 +20,7 @@ redone. Practice makes you better; Ranked shows how good you are.
 | Feedback | After every decision | **None until the set ends**, then a full review |
 | Unit | Endless hands | **A set of 15 decisions** (about 5 minutes) with a result |
 | Pressure | None | **A shot clock** (15 s a decision, with a small time bank). A timeout is a miss. |
-| Hands | Random close calls, repeats possible | **Hands you haven't faced lately**, dealt by the server |
+| Hands | Random close calls, repeats possible | **Hands you haven't faced lately**, dealt by the server (1,314 close-call spots to draw from) |
 | Coach | Available | **Off during the set**, open in the review |
 | Grading | In the app, against the charts | **By the server**, against the same charts |
 | Counts toward rank | Half weight | **Full weight** (`source: "ranked"`) |
@@ -57,8 +59,9 @@ labeled unproctored, but it cannot be prevented while Practice ships the charts.
 
 ## 4. The set
 
-- **15 decisions**, a mix of `open` and `vs-open` with some `vs-3bet` / `vs-4bet`, all **close calls** (a neighbouring hand
-  gets a different answer; the table-data side's `isCloseCall` rule), about half folds and half plays, all six seats.
+- **15 decisions**: 5 `open`, 5 `vs-open`, 3 `vs-3bet` and 2 `vs-4bet`, all **close calls** (a neighbouring hand gets a
+  different answer; the table-data side's `isCloseCall` rule). The pool is 1,314 spots (245 open, 556 vs-open, 422 vs-3bet,
+  91 vs-4bet), so a set rarely repeats.
 - **Seeded and repeatable**: a set is made from a seed (stored with the set), so the server can always regenerate it.
 - **Unseen**: it avoids spots this player faced in ranked in the last N sets (the pool is about 800 close calls, so 15 a
   set rarely repeats). The existing once-per-day rule (`docs/rank-mvp.md` 3.2) also still applies.
@@ -183,20 +186,58 @@ Only ranked, server-graded results appear, so a board entry means something.
 
 ## 11. Build order (one small PR each)
 
-0. **Tell wendling.** Then the **extraction** PR: move `Felt` and `Feedback` into `pages/train/tableParts.tsx`, no behaviour change.
-1. **Formula:** the `ranked` source and the `(source, spot, day)` dedupe, in both languages, with new fixture cases and
-   an updated calibration.
-2. **Pool and grader:** `app/ranked.py`, the pool fixture and the parity tests on both sides.
-3. **Sets API:** migration `0006`, deal and submit, the refusal of `ranked` on `/rank/decisions`, tests (including a second
-   submit, an expired set, someone else's set, a forged `ranked` decision, and the daily cap).
-4. **Client:** `lib/ranked.ts` (the API calls, the answers held on the device), then `RankedTable.tsx`: start, play with the
-   clock, result and review. Checked in Chrome as before, then end to end against a real API and database.
+0. **(done) Tell wendling, then the extraction:** `Felt` and `Feedback` moved into `pages/train/tableParts.tsx`, no behaviour
+   change (branch `extract-table-parts`, its own small PR, not pushed until wendling has been told).
+1. **(done) Formula:** the `ranked` source and the `(source, spot, day)` dedupe, in both languages, five new shared cases, and a
+   ranked-only rating. (The calibration needed no change: a form is a weighted average, so 50 table decisions give the same
+   result at any single weight.)
+2. **(done) Pool and grader:** `app/ranked.py`, `scripts/make_ranked_pool.py`, the fixture and the parity tests on both sides.
+3. **(done) Sets API:** migration `0006`, deal, resume, submit, history, `/ranked/rating`; `ranked` still refused on
+   `/rank/decisions`; tests for a second submit, an expired set, someone else's set, a forged decision, the cap and a too-fast set.
+4. **(done) Client:** the calls in `lib/api.ts`, `lib/rankedClock.ts`, `lib/rankedHeld.ts`, `pages/train/RankedTable.tsx` and
+   `RankedReview.tsx`, a Ranked card on the Train hub (`?ranked=1`). Checked in Chrome end to end against a real API and database.
 5. **Polish and a real phone**, then 3 to 5 first-time users. Ranked only goes live after this.
 6. **Leaderboard:** migration `0007` (`profiles`), the name step, the board and its cache.
 7. **Later:** promotion sets (pass a set to rank up), a daily set the same for everyone, postflop spots (needs the library
    data in the API image, loaded one flop at a time), short-stack (40bb) spots, and opponents that play differently.
 
-## 12. Open questions
+## 12. What was decided while building (defaults taken, easy to change)
+
+- **Set length 15**, clock **15 s plus a 30 s bank**, a **relaxed clock** option (double), **sign-in required**, **two numbers**
+  (Rank and Ranked rating), **practice stays at 0.5**, **10 sets a day**, a set **expires after 30 minutes**. Each is a
+  constant in `app/routes/ranked.py` or `app/ranked.py`.
+- **All four kinds are in v1** (not only opens and defends), because the web engine's `nodeFor` and `isCloseCall` already
+  handle `vs-3bet` and `vs-4bet`, so the parity fixture covers them.
+- **The server-side time rules are deliberately light**: at least 0.5 s per answered hand in total, and the claimed times can't
+  add up to more than the set took. A client-side clock is a courtesy, not a guarantee (section 4).
+- **Decisions get ids made from the set id** (`uuid5`), so a retried submit can't double count, and the server writes them with
+  the same once-a-day and 2,000-per-account rules as everything else.
+- **Phone layout is part of the feature**, not polish: the clock is pinned under the top bar, the answers are one row pinned
+  above the tab bar, and the table is small, so nothing needs scrolling while time passes. (Looking at the real screens found
+  that the answer bar first covered the hole cards; it is now measured not to.)
+
+## 13. What was verified, and what was not
+
+**Verified**
+- `pnpm check:web` (lint, 780 tests, build); the Python and web graders agree on all 1,314 spots and their right answers
+  (`ranked-pool.fixtures.json`); 29 route tests, with the two that matter most (submit-once, no answers in the deal) checked to
+  fail when the code is broken; migration `0006` up, down and up, `alembic check` clean.
+- A 31-check run in Chrome against the real API and a local Postgres (a stand-in for Supabase's keys, no real account): a perfect
+  set at a human pace, deliberate misses and the review, placing, closing the app mid-set and resuming, a second deal refused
+  while one is open, a graded set refused a second time, a forged `ranked` decision refused, **an instantly-answered set
+  refused as too fast**, the network dropping while sending and a retry, and signed out. Each read the database.
+- The earlier 18 signed-in rank checks still pass.
+
+**Not verified**
+- A real iPhone or Android phone (status bar, safe areas, the keyboard, haptics, how the clock feels), and anyone playing it for
+  the first time.
+- The real shot clock running out (it is tested with fake timers; the browser run didn't wait 45 seconds).
+- CI on GitHub for this branch, and Render (a cold start of about 30 s is handled on screen but not measured).
+
+**Known limits** (also in section 9): the answers can be looked up in the charts the app ships; preflop only, 100bb, approximate
+charts; the leaderboard is not built.
+
+## 14. Open questions
 
 1. **Set length.** `ranked-table-handoff.md` guesses 10; I propose **15**. Long enough to mean something, short enough for a phone.
 2. **The clock.** 15 s plus a 30 s bank, and a relaxed option. Is a clock right at all for a learning app, or should it be

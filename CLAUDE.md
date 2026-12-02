@@ -33,7 +33,7 @@ dependency, checked against the project's public JWKS keys -- only
 only ever touches the caller's own spots (`SpotRow.created_by`). A spot
 that's missing, someone else's, or ownerless is the same 404 to
 PATCH/DELETE. Rows saved before auth have no owner and are deliberately
-left in place, listed for no one. The `spots`, `lesson_progress` and `decisions` tables are managed by Alembic
+left in place, listed for no one. The `spots`, `lesson_progress`, `decisions` and `ranked_sets` tables are managed by Alembic
 (`apps/api/migrations`), not `create_all`. `apps/api` is deployed on
 Render, `DATABASE_URL` points at Supabase; an Android build (Capacitor,
 `apps/web/android/`) has a real app icon/splash and runs end-to-end
@@ -305,6 +305,32 @@ five tiers with a 3-point demotion buffer, one counted answer per spot per UTC d
   runs against an unset mock.
 - **Verified** with `pnpm check:web` and an 18-check run in Chrome against the real API and a local database.
   **Not done**: a real-phone check and user testing.
+
+**Ranked 6-max (proposed; built on branch `ranked-6max`, not merged; spec `docs/ranked-6max.md`; ownership
+`docs/ranked-table-handoff.md`)**: a timed set of 15 close-call preflop decisions, the server dealing and grading.
+- **The server holds the truth.** `POST /ranked/sets` deals (no answers in it), `POST /ranked/sets/{id}/submit` grades,
+  writes the decisions as `source: "ranked"` (ids from `uuid5(set id, index)`, so a retry can't double count), and refuses a
+  second submit, an expired set, someone else's set, a bad action, a duplicate, and a set answered faster than a person can.
+  `POST /rank/decisions` still refuses `ranked`. Also `GET /ranked/sets/{id}` (resume), `GET /ranked/sets` (history) and
+  `GET /ranked/rating`. Table `ranked_sets` (migration `0006`). Code: `app/ranked.py` (pure: pool, grader, dealer),
+  `app/routes/ranked.py`.
+- **Two graders of one chart.** The web's `nodeFor` / `isCloseCall` and `app/ranked.py` both run
+  `apps/web/src/data/ranked-pool.fixtures.json` (1,314 spots; `python scripts/make_ranked_pool.py` regenerates it). Change the
+  charts, `neighbours` or the close-call rule on BOTH sides and regenerate, or CI fails. The server builds its chart data from
+  `app.reference_charts` / `app.preflop_ranges` (the same functions the `make_*` scripts use); tests check it equals the JSON the
+  web app ships.
+- **The formula** knows `ranked` (weight 1.0; `app/rank.py` and `lib/rank.ts`), dedupes the once-a-day rule **per source**, and
+  has `ranked_snapshot` / `rankedSnapshot`: the **Ranked rating** over ranked decisions only (what a public board would use).
+- **The app** (`pages/train/RankedTable.tsx`, `RankedReview.tsx`; `?ranked=1`; a card on the Train hub): the calls are in
+  `lib/api.ts`; `lib/rankedClock.ts` is the shot clock as arithmetic (15 s + a 30 s bank, a timeout is a miss, `resumeClock`
+  doesn't refill the bank); `lib/rankedHeld.ts` keeps the answers on the device. It never records a ranked decision itself, and
+  shows no right or wrong until the end. `Felt` and `Feedback` live in `pages/train/tableParts.tsx` (extracted from
+  `PracticeTable.tsx`, no behaviour change).
+- **Phone layout is part of it**: the clock is pinned under the top bar, the answers are one row above the tab bar, the table
+  is small; an end-to-end check measures that nothing needs scrolling and nothing covers the hole cards.
+- **A test that mocks `lib/api` and renders the Train hub** also needs `fetchRankedRating` and `listRankedSets` (the ranked
+  screen loads them).
+- **Not built:** the leaderboard, promotion sets, postflop spots. **Not verified:** a real phone, first-time users.
 
 **Coach chat (2026-11-05)**: `POST /coach/chat` streams the same grounded coach (SSE `delta` /
 `done` / `fallback` / `error` events; on any failure before the first word the reply is the app's own
@@ -705,6 +731,7 @@ python services/solver/benchmarks/bench_trainer.py            # timings; --refer
 PYTHONPATH=apps/api python services/solver/benchmarks/sweep_dcfr.py   # DCFR parameter sweep
 python apps/api/scripts/compare_bet_menus.py                  # what a custom bet menu costs
 cd apps/api && python scripts/rank_calibration.py             # where simulated players land on the rank (sets the tier floors)
+cd apps/api && python scripts/make_ranked_pool.py             # rewrite the ranked pool's parity fixture (apps/web/src/data/ranked-pool.fixtures.json)
 python services/solver/benchmarks/bench_joint.py              # joint turn+river sizes/timings; --accuracy for the sampling error
 ```
 `apps/api` requires a reachable `DATABASE_URL` even to run `pytest

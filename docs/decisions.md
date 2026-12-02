@@ -53,6 +53,47 @@ off for the new mix (a random guesser scores about 38 on the table either way).
 
 ---
 
+## 2026-12-02 — Ranked 6-max: a timed set the server deals and grades
+
+Status: **proposed** (built on branch `ranked-6max`, not merged). Spec: `docs/ranked-6max.md`. Ownership:
+`docs/ranked-table-handoff.md` (this is the "ranked" side).
+
+**What.** Beside Practice (learn: an answer after every hand, the coach, retry) there is now **Ranked** (test): a set of 15
+close-call decisions, no right or wrong until the end, a shot clock, then a review with the coach. A result counts toward
+the rank at full weight.
+- **The server deals and grades.** A client-graded score can be forged (`POST /rank/decisions` believes the points it is
+  sent), so a ranked set is dealt by `POST /ranked/sets` (no answers in it), played in the app, and graded by
+  `POST /ranked/sets/{id}/submit`, which writes the decisions itself as `source: "ranked"`. `/rank/decisions` still refuses
+  that source. A set is submitted once, expires after 30 minutes, and at most 10 are dealt a day.
+- **Spots, not hands.** Ranked deals independent decisions (`open`, `vs-open`, `vs-3bet`, `vs-4bet`) so each is graded by a
+  chart lookup, with no bots to simulate. The pool is 1,314 close-call spots. Practice keeps playing a hand through.
+- **Two graders of one chart**, held together by `apps/web/src/data/ranked-pool.fixtures.json`: the web's own `nodeFor` /
+  `isCloseCall` and the server's `app/ranked.py` are both tested against it, so CI fails if either drifts
+  (`scripts/make_ranked_pool.py` writes it).
+- **Two numbers.** The personal **Rank** counts everything. The **Ranked rating** is the same formula over ranked-set
+  decisions only, so a future public board never includes decisions graded in the app. The once-a-day rule became per
+  source, so practising a spot doesn't cancel it in a ranked set.
+- **The app holds answers on the device** while you play (resume after closing the app; retry a failed submit) and never
+  records a ranked decision itself.
+
+**Choices.** The clock is the app's courtesy; the server only refuses a set answered faster than a person can (under 0.5 s a
+hand in total) or with times that add up to more than the set took. Ranked needs an account and a connection; the start
+screen says why, and says "waking the server" on a cold start.
+
+**What it does not stop, and the screen says so:** a player looking an answer up in the charts the app also ships for
+Practice. Ranked is "graded by the server, not proctored".
+
+**Verified.** `pnpm check:web` (780 tests), the parity of the two graders on all 1,314 spots, 29 route tests (two checked to
+fail when the code is broken), migration `0006` both ways, and 31 checks in Chrome against the real API and a local database
+(a perfect set, misses and review, resume, a second deal refused, a second submit refused, a forged decision refused, an
+instant set refused, the network dropping and a retry). Looking at the real screens found the answers below the fold, then
+covering the hole cards, and a doubled result line; all fixed.
+
+**Not done.** The leaderboard (design in `docs/ranked-6max.md` section 8), promotion sets, postflop spots, a real phone, and
+first-time users. The team has not seen this.
+
+---
+
 ## 2026-12-02 — "Continue: see the flop" no longer deals a new hand when there is no flop
 
 Status: **proposed** (a bug found on a phone).
