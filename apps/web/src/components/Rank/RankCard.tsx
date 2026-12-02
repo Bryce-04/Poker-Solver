@@ -120,9 +120,15 @@ export function RankCard() {
       )}
       {!loading && (
         <div className="rank-card__actions">
-          <Link to="/drill" className="rank-card__play">
-            Play the Drill
-          </Link>
+          <div className="rank-card__buttons">
+            {/* Ranked first: it is the test that moves your rank, and it used to be buried in the Practice list. */}
+            <Link to="/train?ranked=1" className="rank-card__play rank-card__play--primary">
+              Play ranked
+            </Link>
+            <Link to="/drill" className="rank-card__play">
+              Play the Drill
+            </Link>
+          </div>
           {/* Points at the one sign-in the page already has (the phone top bar's account button, or the
               desktop sidebar) rather than offering a second Sign in button of its own. */}
           {!signedIn && (

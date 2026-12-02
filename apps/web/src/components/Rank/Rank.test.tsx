@@ -73,6 +73,16 @@ describe("RankCard", () => {
     expect(screen.getByRole("progressbar", { name: /placement/i }).getAttribute("aria-valuenow")).toBe("60");
   });
 
+  it("offers Play ranked first, then the Drill, so Ranked is where you look for it", () => {
+    rank({ snapshot: gold });
+    inRouter(<RankCard />);
+    const links = screen.getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")]);
+    expect(links).toEqual([
+      ["Play ranked", "/train?ranked=1"],
+      ["Play the Drill", "/drill"],
+    ]);
+  });
+
   it("shows your tier, form and the way to the next one", () => {
     rank({ snapshot: gold });
     inRouter(<RankCard />);
