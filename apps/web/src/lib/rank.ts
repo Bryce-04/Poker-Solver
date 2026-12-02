@@ -5,12 +5,14 @@
 //
 // A decision scores 1 (best), 0.5 (good) or 0 (miss): the Drill's own grades. Each counts with a
 // weight: the source's weight (the practice table is graded against approximate charts, not the
-// solver, so it counts for less), and zero for a spot already seen earlier the same UTC day (no
+// solver, so it counts for less; a ranked set, dealt and graded by the server, counts in full), and zero for a spot
+// already seen from the same source earlier the same UTC day (per source, so practising a spot in the morning does
+// not cancel it when a ranked set deals it that evening) (no
 // grinding one spot). Form is the weighted average over the last WINDOW counted decisions, as a
 // percentage. You are unranked until PLACEMENT decisions have counted. The tier follows the form,
 // with a buffer on the way down so it does not flicker around a threshold.
 
-export type RankSource = "drill" | "table";
+export type RankSource = "drill" | "table" | "ranked";
 
 export interface RankDecision {
   id: string;
@@ -31,7 +33,7 @@ export const DEMOTE_BUFFER = 3;
 export const RECENT_POINTS = 20;
 const DAY_MS = 86_400_000;
 
-export const SOURCE_WEIGHT: Record<RankSource, number> = { drill: 1, table: 0.5 };
+export const SOURCE_WEIGHT: Record<RankSource, number> = { drill: 1, table: 0.5, ranked: 1 };
 
 /** Set from apps/api/scripts/rank_calibration.py over the real Drill deck (docs/rank-mvp.md 3.4): a random
  * player lands near 33 (Bronze), one who picks the solver's favorite 60% of the time near 74 (Gold), 75%
@@ -76,7 +78,7 @@ export function weighted(decisions: readonly RankDecision[]): [number, number][]
   const out: [number, number][] = [];
   for (const d of sorted) {
     let w = SOURCE_WEIGHT[d.source] ?? 0;
-    const key = `${d.spotId}|${Math.floor(d.at / DAY_MS)}`;
+    const key = `${d.source}|${d.spotId}|${Math.floor(d.at / DAY_MS)}`;
     if (seen.has(key)) w = 0;
     seen.add(key);
     if (w > 0) out.push([d.points, w]);
@@ -118,4 +120,10 @@ export function rankSnapshot(decisions: readonly RankDecision[]): RankSnapshot {
     next: above ? { tier: above.id, formNeeded: above.floor } : null,
     recentForm: recent.slice(-RECENT_POINTS),
   };
+}
+
+/** The same rating over ranked-set decisions only (docs/ranked-6max.md section 6). Ranked decisions are graded by the
+ * server; the Drill's and the practice table's are graded in the app, so a public leaderboard uses this. */
+export function rankedSnapshot(decisions: readonly RankDecision[]): RankSnapshot {
+  return rankSnapshot(decisions.filter((d) => d.source === "ranked"));
 }

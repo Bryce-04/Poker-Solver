@@ -5,7 +5,9 @@ run apps/web/src/data/rank.fixtures.json, so they cannot drift apart. Change the
 
 A decision scores 1 (best), 0.5 (good) or 0 (miss), the Drill's own grades. Each counts with a weight:
 the source's weight (the practice table is graded against approximate charts, not the solver, so it
-counts for less), and zero for a spot already seen earlier the same UTC day (no grinding one spot).
+counts for less; a ranked set, dealt and graded by the server, counts in full), and zero for a spot already
+seen from the same source earlier the same UTC day (no grinding one spot). The "once a day" rule is per source,
+so practising a spot in the morning does not cancel it when a ranked set deals it that evening.
 Form is the weighted average over the last WINDOW counted decisions, as a percentage. You are unranked
 until PLACEMENT decisions have counted. The tier follows the form, with a buffer on the way down so it
 does not flicker around a threshold.
@@ -26,7 +28,7 @@ DEMOTE_BUFFER = 3.0
 RECENT_POINTS = 20
 DAY_MS = 86_400_000
 
-SOURCE_WEIGHT: dict[str, float] = {"drill": 1.0, "table": 0.5}
+SOURCE_WEIGHT: dict[str, float] = {"drill": 1.0, "table": 0.5, "ranked": 1.0}
 
 # Set from apps/api/scripts/rank_calibration.py over the real Drill deck (docs/rank-mvp.md 3.4): a random
 # player lands near 33 (Bronze), one who picks the solver's favorite 60% of the time near 74 (Gold), 75%
@@ -65,11 +67,11 @@ def _tier_index(form: float) -> int:
 
 def weighted(decisions: Iterable[Decision]) -> list[tuple[float, float]]:
     """(points, weight) for every decision that counts, oldest first. A zero weight is dropped."""
-    seen: set[tuple[str, int]] = set()
+    seen: set[tuple[str, str, int]] = set()
     out: list[tuple[float, float]] = []
     for d in sorted(decisions, key=lambda d: (d.at, d.id)):
         w = SOURCE_WEIGHT.get(d.source, 0.0)
-        key = (d.spot_id, d.at // DAY_MS)
+        key = (d.source, d.spot_id, d.at // DAY_MS)
         if key in seen:
             w = 0.0
         seen.add(key)
@@ -109,3 +111,10 @@ def rank_snapshot(decisions: Iterable[Decision]) -> dict:
         "next": nxt,
         "recent_form": recent[-RECENT_POINTS:],
     }
+
+
+def ranked_snapshot(decisions: Iterable[Decision]) -> dict:
+    """The same rating over ranked-set decisions only (docs/ranked-6max.md section 6). Ranked decisions are graded
+    by the server; the Drill's and the practice table's are graded in the app, so a public leaderboard uses this
+    and never the personal rank."""
+    return rank_snapshot(d for d in decisions if d.source == "ranked")

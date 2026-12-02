@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app import rank
-from app.rank import Decision, rank_snapshot
+from app.rank import Decision, ranked_snapshot, rank_snapshot
 
 FIXTURES = json.loads((Path(__file__).parents[3] / "apps/web/src/data/rank.fixtures.json").read_text())["cases"]
 
@@ -18,7 +18,7 @@ def _decisions(case):
 
 @pytest.mark.parametrize("case", FIXTURES, ids=[c["name"] for c in FIXTURES])
 def test_shared_fixtures(case):
-    snap = rank_snapshot(_decisions(case))
+    snap = (ranked_snapshot if case.get("rankedOnly") else rank_snapshot)(_decisions(case))
     want = case["expected"]
     assert snap["tier"] == want["tier"]
     assert snap["form"] == want["form"]
@@ -63,3 +63,23 @@ def test_the_trend_holds_at_most_twenty_points():
 def test_tiers_are_in_order_and_start_at_zero():
     floors = [f for _, f in rank.TIERS]
     assert floors[0] == 0.0 and floors == sorted(floors)
+
+
+def test_a_ranked_decision_counts_in_full():
+    assert rank.SOURCE_WEIGHT["ranked"] == 1.0
+    snap = rank_snapshot([_d(i, 1, source="ranked") for i in range(20)])
+    assert snap["tier"] == "diamond" and snap["counted"] == 20
+
+
+def test_the_once_a_day_rule_is_per_source():
+    same = dict(spot="s", at=1_000)
+    practised = _d(0, 1, source="table", **same)
+    ranked = _d(1, 1, source="ranked", **same)
+    assert rank_snapshot([practised, ranked])["counted"] == 2  # not cancelled by the morning's practice
+    assert rank_snapshot([_d(0, 1, source="ranked", **same), _d(1, 1, source="ranked", **same)])["counted"] == 1
+
+
+def test_the_ranked_only_rating_ignores_everything_else():
+    mixed = [_d(i, 0, source="ranked") for i in range(20)] + [_d(100 + i, 1, source="drill") for i in range(30)]
+    assert ranked_snapshot(mixed)["counted"] == 20 and ranked_snapshot(mixed)["form"] == 0.0
+    assert rank_snapshot(mixed)["counted"] == 50  # while the personal rank counts them all

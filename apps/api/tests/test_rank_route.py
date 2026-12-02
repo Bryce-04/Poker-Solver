@@ -113,6 +113,7 @@ def test_one_account_never_sees_or_disturbs_anothers_decisions(auth_headers):
         {"verdict": "miss", "points": 1.0},
         {"verdict": "great"},
         {"source": "lesson"},
+        {"source": "ranked"},  # only the server writes these, when it grades a ranked set
         {"source": "table", "verdict": "good", "points": 0.5},  # the table has no middle grade
         {"spot_id": ""},
         {"spot_id": "has spaces"},

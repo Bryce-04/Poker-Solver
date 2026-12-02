@@ -2,10 +2,11 @@
 // so the TypeScript and Python formulas cannot drift apart.
 import { describe, expect, it } from "vitest";
 import fixtures from "../data/rank.fixtures.json";
-import { DEMOTE_BUFFER, PLACEMENT, RECENT_POINTS, TIERS, rankSnapshot, type RankDecision } from "./rank";
+import { DEMOTE_BUFFER, PLACEMENT, RECENT_POINTS, SOURCE_WEIGHT, TIERS, rankSnapshot, rankedSnapshot, type RankDecision } from "./rank";
 
 interface Case {
   name: string;
+  rankedOnly?: boolean;
   decisions: RankDecision[];
   expected: {
     tier: string | null;
@@ -21,7 +22,7 @@ interface Case {
 describe("shared fixtures", () => {
   for (const c of fixtures.cases as Case[]) {
     it(c.name, () => {
-      const snap = rankSnapshot(c.decisions);
+      const snap = (c.rankedOnly ? rankedSnapshot : rankSnapshot)(c.decisions);
       expect(snap.tier).toBe(c.expected.tier);
       expect(snap.form).toBe(c.expected.form);
       expect(snap.counted).toBe(c.expected.counted);
@@ -66,5 +67,29 @@ describe("rankSnapshot", () => {
     expect(TIERS[0].floor).toBe(0);
     expect(TIERS.map((t) => t.floor)).toEqual([...TIERS.map((t) => t.floor)].sort((a, b) => a - b));
     expect(DEMOTE_BUFFER).toBeGreaterThan(0);
+  });
+});
+
+describe("ranked decisions", () => {
+  const same = { spotId: "s", at: 1000 };
+
+  it("count in full", () => {
+    expect(SOURCE_WEIGHT.ranked).toBe(1);
+    const snap = rankSnapshot(Array.from({ length: PLACEMENT }, (_, i) => d(i, 1, { source: "ranked" })));
+    expect(snap).toMatchObject({ tier: "diamond", counted: PLACEMENT });
+  });
+
+  it("are not cancelled by practising the same spot the same day (the rule is per source)", () => {
+    expect(rankSnapshot([d(0, 1, { source: "table", ...same }), d(1, 1, { source: "ranked", ...same })]).counted).toBe(2);
+    expect(rankSnapshot([d(0, 1, { source: "ranked", ...same }), d(1, 1, { source: "ranked", ...same })]).counted).toBe(1);
+  });
+
+  it("are all the ranked-only rating looks at", () => {
+    const mixed = [
+      ...Array.from({ length: 20 }, (_, i) => d(i, 0, { source: "ranked" })),
+      ...Array.from({ length: 30 }, (_, i) => d(100 + i, 1)),
+    ];
+    expect(rankedSnapshot(mixed)).toMatchObject({ counted: 20, form: 0 });
+    expect(rankSnapshot(mixed).counted).toBe(50);
   });
 });
