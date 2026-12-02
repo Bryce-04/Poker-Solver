@@ -256,4 +256,6 @@ Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
 **Known limits**
 - The deck is 72 spots, so the rank partly measures knowing this deck (§3.3). Growing it is the real fix.
 - Diamond means "plays the solver's favorite almost every time", not "plays the solver's exact mix" (§3.4).
-- A signed-out player sees two "Sign in" buttons on the Train screen (the top bar's and the rank card's).
+- ~~A signed-out player sees two "Sign in" buttons on the Train screen (the top bar's and the rank card's).~~
+  Fixed 2026-12-01: the rank card's note now points at the top bar's account button (or the desktop sidebar)
+  instead of offering its own Sign in button.

@@ -1,5 +1,4 @@
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RankSnapshot } from "../../lib/rank";
@@ -97,14 +96,13 @@ describe("RankCard", () => {
     expect(screen.queryByRole("link", { name: /play the drill/i })).not.toBeInTheDocument();
   });
 
-  it("tells a signed-out player it's saved on this device and offers to sign in", async () => {
-    const open = vi.fn();
-    vi.mocked(useOpenAccountSheet).mockReturnValue(open);
+  it("tells a signed-out phone player it's saved on this device, pointing at the top bar's sign-in", () => {
+    vi.mocked(useOpenAccountSheet).mockReturnValue(vi.fn());
     rank({ snapshot: gold, signedIn: false });
     inRouter(<RankCard />);
-    expect(screen.getByText(/saved on this device/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/saved on this device\. sign in with the account button at the top/i)).toBeInTheDocument();
+    // No second Sign in button next to the top bar's (docs/rank-mvp.md's known limit).
+    expect(screen.queryByRole("button", { name: /sign in/i })).not.toBeInTheDocument();
   });
 
   it("on desktop, where sign-in lives in the sidebar, points there instead of showing a dead link", () => {
@@ -124,15 +122,14 @@ describe("RankCard", () => {
 });
 
 describe("RankCard when the server refuses the sign-in", () => {
-  it("says the sign-in expired (not 'offline') and offers to sign in again", async () => {
-    const open = vi.fn();
-    vi.mocked(useOpenAccountSheet).mockReturnValue(open);
+  it("says the sign-in expired (not 'offline') and points at the top bar to sign in again", () => {
+    vi.mocked(useOpenAccountSheet).mockReturnValue(vi.fn());
     rank({ snapshot: gold, signedIn: true, synced: false, reason: "signed-out", account: "a@b.c" });
     inRouter(<RankCard />);
     expect(screen.getByText(/your sign-in has expired/i)).toBeInTheDocument();
+    expect(screen.getByText(/sign in again with the account button at the top/i)).toBeInTheDocument();
     expect(screen.queryByText(/^offline/i)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /sign in/i })).not.toBeInTheDocument();
   });
 
   it("points to the sidebar on desktop", () => {

@@ -8,6 +8,7 @@ import { TopBar } from "./components/mobile/TopBar";
 import { PageHeader } from "./components/PageHeader/PageHeader";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { AuthProvider } from "./lib/auth";
+import { useResetGuideOnSignIn } from "./lib/guideCard";
 import {
   AccountSheetContext,
   CoachBadgeContext,
@@ -265,6 +266,7 @@ const HIDDEN: CSSProperties = { display: "none" };
 function AppRoutes() {
   const onDrill = useMatch("/drill") !== null;
   const isDesktop = useIsDesktop();
+  useResetGuideOnSignIn();
   return (
     <>
       {(!onDrill || !isDesktop) && (
