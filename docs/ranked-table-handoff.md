@@ -54,7 +54,7 @@ Until that extraction is merged, the **table data** side will not edit `Practice
   matchup with `pickMatchupId`; `FlopStep.tsx` names the pot with `describeMatchup`).
 - **Splitting the libraries into one file per flop**, so the data is small to load. `loadLibrary` and `dealFlop` will keep their
   names but may become asynchronous in one more step; I will say so in the PR.
-- Nothing in the rank files, the Train hub, or `PracticeTable.tsx`.
+- Nothing in the rank files or the Train hub, and nothing more in `PracticeTable.tsx` until you have extracted `Felt` and `Feedback`.
 
 ## If we both need the same file
 
