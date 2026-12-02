@@ -18,6 +18,11 @@ different answer at the same spot. That is "on the edge of a range", worked out 
 already grades against, so there is no second list to keep in step. Measured over 400 deals: every seat and all
 three answers appear. `dealHand(rng, filter, false)` turns it off.
 
+**Rank credit stays at 0.5** (answers `docs/rank-mvp.md` question 4). The table has 801 close-call spots, so it is
+hard to farm under the once-per-day rule, and `apps/api/scripts/rank_calibration.py` now plays Drill-only,
+table-only and mixed sessions: the tier floors hold (table-only is about 2 points easier at equal skill, and a
+pure guesser scores 38 instead of 33). Numbers in `docs/rank-mvp.md` 3.4.
+
 **Limits.** It filters the first decision only; a 3-bet or 4-bet you then face follows from your hand, and is not
 filtered. Close here means close *on the chart*, which is approximate, not a solver's near-indifference.
 
