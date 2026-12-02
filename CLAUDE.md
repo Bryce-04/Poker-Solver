@@ -174,7 +174,7 @@ a test fails if it drifts). "The continuation bet" is graded by the Drill deck's
 (`practiceTable.nodeFor`); two are hand-written principles, not graded (`lib/conceptLessons.ts`: the squeeze,
 playing against tendencies, **unreviewed**). The solver's play is a baseline against a balanced opponent, not
 a rule against real players: every generated lesson says so. "Up next" is rule-based (`recommendNext`). The Train hub also has a **6-max
-practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, the bots
+practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, only close calls (a neighbouring hand on the grid gets a different answer; `isCloseCall`), the bots
 play the reference charts and every decision is graded against them (data in
 `apps/web/src/data/preflop-pairs.json`, regenerate with `python apps/api/scripts/make_preflop_pairs.py`;
 a test fails if it drifts). Not a solver; see `docs/decisions.md`, which also lists what's planned next
@@ -283,7 +283,7 @@ quality against the solver, never chips. Every graded Drill answer (weight 1) an
 five tiers with a 3-point demotion buffer, one counted answer per spot per UTC day.
 - **The formula is in two languages that must change together**: `apps/api/app/rank.py` and
   `apps/web/src/lib/rank.ts`. Both run `apps/web/src/data/rank.fixtures.json` (13 cases). Tier floors (45 / 60 /
-  75 / 88) come from `apps/api/scripts/rank_calibration.py` over the real Drill deck; re-run it if the deck or
+  75 / 88) come from `apps/api/scripts/rank_calibration.py` over the real Drill deck and the table's close calls; re-run it if the deck or
   the grading changes.
 - **Storage**: table `decisions` (migration `0005`, primary key `(user_id, id)` with a client-made id, so a retried
   upload can't double count) behind `POST /rank/decisions` (batches of 50, idempotent, points must match the

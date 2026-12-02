@@ -6,6 +6,28 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-01 — Practice table: only close calls
+
+Status: **proposed**.
+
+**Problem.** Most dealt hands were obvious (72o from UTG, AA anywhere), so the table was not much practice.
+
+**Decision.** `dealHand` keeps a hand only if it is a *close call*: a neighbour on the 13x13 grid (a rank up or
+down on either card, or the same ranks suited/offsuit; a pair's neighbours are the pairs either side) gets a
+different answer at the same spot. That is "on the edge of a range", worked out from the charts the table
+already grades against, so there is no second list to keep in step. Measured over 400 deals: every seat and all
+three answers appear. `dealHand(rng, filter, false)` turns it off.
+
+**Rank credit stays at 0.5** (answers `docs/rank-mvp.md` question 4). The table has 801 close-call spots, so it is
+hard to farm under the once-per-day rule, and `apps/api/scripts/rank_calibration.py` now plays Drill-only,
+table-only and mixed sessions: the tier floors hold (table-only is about 2 points easier at equal skill, and a
+pure guesser scores 38 instead of 33). Numbers in `docs/rank-mvp.md` 3.4.
+
+**Limits.** It filters the first decision only; a 3-bet or 4-bet you then face follows from your hand, and is not
+filtered. Close here means close *on the chart*, which is approximate, not a solver's near-indifference.
+
+---
+
 ## 2026-12-01 — Rank: a rating of decision quality, with Train as the front door
 
 Status: **proposed** (built on branch `rank-mvp-design`, not merged). Spec: `docs/rank-mvp.md`.

@@ -91,6 +91,24 @@ copies the solver's mixing exactly scores about 82 (Platinum). Diamond therefore
 favorite almost every time", not "plays the solver's exact mix". That is fine for an MVP, and worth saying
 honestly in the app. Re-run the script if the deck or the grading changes.
 
+**With the practice table in the mix (2026-12-01).** The script now also plays the table's 801 close calls
+(the table deals only those, see `docs/decisions.md`) at weight 0.5, in Drill-only, table-only and 25/25 sessions
+(1,500 runs per player). The floors above hold:
+
+| Player | Drill only | Table only | 25 + 25 |
+|---|---|---|---|
+| picks any action at random | 33 | 38 (p90 48) | 35 |
+| picks the favorite / right answer 60% of the time | 74 | 76 | 75 |
+| picks it 75% of the time | 84 | 85 | 84 |
+| picks it 90% of the time | 94 | 94 | 94 |
+
+- At equal skill a table-only window lands about 2 points above a Drill-only one, and a pure guesser scores 38
+  instead of 33 (the table has two or three options, one of them right). About one table-only guesser in ten
+  reaches Silver. Not enough to move a threshold.
+- The weight only matters when sources are mixed: the form is a weighted average, so in a window that is all
+  table the 0.5 cancels out. Keeping it at 0.5 means a Drill answer moves a mixed window twice as far.
+- The table's "mix" player is the same as "always right": the table has one right answer per hand.
+
 ## 4. Data
 
 ### 4.1 Table `decisions` (migration `0005`, built)
@@ -206,7 +224,9 @@ Keep CI green at every step (`pnpm check:web`, the API suite including Alembic).
 1. Is ranked play yours to build, or should this branch own it? (It is on the planned list.)
 2. Tier names and the final thresholds, after the calibration run.
 3. Tab order: Train, Solve, Coach, Ranges, Library (built this way; easy to change in `lib/navigation.ts`).
-4. Should the practice table count at 0.5, or not count until it is solver-backed?
+4. ~~Should the practice table count at 0.5, or not count until it is solver-backed?~~ **Answered (proposed): keep
+   0.5.** It deals 801 close-call spots (far less farmable than the Drill's 72), the calibration holds with it in
+   the mix (§3.4), and it grades against approximate charts, which is why it does not get full weight.
 5. `CLAUDE.md` says the Dockerfile's CMD runs `alembic upgrade head` before starting uvicorn, so the new
    table should migrate itself on deploy. Confirm Render builds from that Dockerfile (migration `0004` for
    the Coach needs the same thing).

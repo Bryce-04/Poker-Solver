@@ -314,8 +314,44 @@ const KIND_OF_FILTER: Record<PracticeFilter, NodeKind[]> = {
   defend: ["vs-open"],
 };
 
-/** Deals hands until one lands on a decision the filter wants and the charts can grade. */
-export function dealHand(rng: Rng, filter: PracticeFilter = "all"): { deal: Deal; node: HeroNode } {
+/**
+ * The hands one step away on the 13x13 grid: a rank up or down on either card, or the same two ranks
+ * suited/offsuit. A pair's neighbours are the pairs just above and below it.
+ */
+export function neighbours(label: string): string[] {
+  const at = (r: string) => RANKS.indexOf(r as (typeof RANKS)[number]);
+  const out: string[] = [];
+  if (label.length === 2) {
+    const i = at(label[0]);
+    for (const j of [i - 1, i + 1]) if (RANKS[j]) out.push(`${RANKS[j]}${RANKS[j]}`);
+    return out;
+  }
+  const [hi, lo, kind] = [at(label[0]), at(label[1]), label[2]];
+  for (const [h, l] of [[hi - 1, lo], [hi + 1, lo], [hi, lo - 1], [hi, lo + 1]]) {
+    if (RANKS[h] && RANKS[l] && h < l) out.push(`${RANKS[h]}${RANKS[l]}${kind}`);
+  }
+  out.push(`${label[0]}${label[1]}${kind === "s" ? "o" : "s"}`);
+  return out;
+}
+
+/**
+ * A close call: a hand next to it on the grid gets a different answer at this same spot, so it sits on the
+ * edge of a range. 72o first in from UTG is not one (every hand around it folds); K9s is.
+ */
+export function isCloseCall(node: HeroNode): boolean {
+  const ref = { kind: node.kind, hero: node.seat, opponent: node.opponent };
+  return neighbours(node.hand).some((hand) => nodeFor({ ...ref, hand }).correct !== node.correct);
+}
+
+/**
+ * Deals hands until one lands on a decision the filter wants and the charts can grade. By default only
+ * close calls are kept: practice is for the hands that need thinking, not the obvious folds and raises.
+ */
+export function dealHand(
+  rng: Rng,
+  filter: PracticeFilter = "all",
+  closeCallsOnly = true,
+): { deal: Deal; node: HeroNode } {
   for (let attempt = 0; attempt < 5000; attempt++) {
     const deck = [...DECK];
     for (let i = deck.length - 1; i > 0; i--) {
@@ -326,7 +362,9 @@ export function dealHand(rng: Rng, filter: PracticeFilter = "all"): { deal: Deal
     const hero = SEATS[Math.floor(rng() * SEATS.length)];
     const deal: Deal = { hero, hands };
     const node = startNode(deal);
-    if (node && KIND_OF_FILTER[filter].includes(node.kind)) return { deal, node };
+    if (node && KIND_OF_FILTER[filter].includes(node.kind) && (!closeCallsOnly || isCloseCall(node))) {
+      return { deal, node };
+    }
   }
   throw new Error("could not deal a hand the charts can grade");
 }
