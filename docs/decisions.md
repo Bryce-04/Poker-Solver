@@ -22,6 +22,17 @@ solved flop for 74o in this pot: it is not in the solver's range ... Hands you w
 flop data did not load. Tests: a wrong call with no solved flop shows the message and no Continue; every right answer that reaches
 a library pot finds a flop (over 400 seeds); the existing flows wait for Continue instead of racing it.
 
+**The bigger cause: only 3 of the 9 preflop pairs had a flop library.** On the phone the screen was a *call against an HJ open*, and
+the summary still said "you see a flop" although UTG vs BB, HJ vs BB, HJ vs BTN, CO vs BTN, CO vs SB and BTN vs SB had none. Only
+41% of hands that reached a flop (4,660 of 20,000 deals) got a solved one. The flop library now covers **all nine single-raised
+pairs** the charts have: six more matchups (`utg-bb`, `hj-bb`, `hj-btn`, `co-btn`, `co-sb`, `btn-sb`; 0.4 to 1.0 MB each, lazy),
+solved to the same 0.5%-of-pot target. `make_flop_library.py`'s `Matchup` now names its opener and defender and the pot (6.5bb
+when the BTN defends an HJ or CO open, 6.0bb when the SB defends, both blinds being dead money). Afterwards 92% of right answers
+that reach a flop get one (the rest are 3-bet and 4-bet pots, which have none by design), and the summary for a 3-bet or 4-bet
+pot now says so ("Practice only deals a flop for a single-raised pot, so this hand ends here") instead of promising one. A turn
+is still only dealt for BTN vs BB; for the other eight pots a flop answer ends with "practice only deals the turn for BTN vs BB
+pots". Slow-data test limits were raised (nine files of data load in tests).
+
 **Left alone.** The hand still continues after a wrong answer (the bots answer from their charts); only the flop is withheld.
 Giving an off-range hand a flop strategy would need solving with it in the range, and a solver's strategy for a hand with zero
 weight is not meaningful.

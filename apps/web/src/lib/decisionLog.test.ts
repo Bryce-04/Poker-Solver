@@ -78,7 +78,7 @@ describe("recording", () => {
     record(null, MAX_LOGGED + 3);
     expect(localRank(null).counted).toBe(MAX_LOGGED);
     expect(pendingCount(null)).toBe(MAX_LOGGED);
-  });
+  }, 30_000); // about 4s on its own (it records the full log one decision at a time), so the default 5s flaked under load
 
   it("never throws when storage is blocked", () => {
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {

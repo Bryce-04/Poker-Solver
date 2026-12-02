@@ -231,10 +231,18 @@ describe("which hands go to a flop", () => {
     expect(out.flop!.villainCards).toEqual(cards(bb));
   });
 
-  it("a pair the library has not solved, a 3-bet pot and a fold never reach a library flop", () => {
-    expect(call("BB", { UTG: "AA", BB: "KQs" }).flop).toBeNull(); // UTG vs BB is not solved
+  it("every single-raised pair the charts have goes to a library flop; a 3-bet pot and a fold never do", () => {
+    for (const key of Object.keys(PAIRS)) {
+      const [opener, defender] = key.split(">") as [Seat, Seat];
+      const d = deal(defender, { [opener]: OPENS[opener][0], [defender]: PAIRS[key].flat[0] });
+      const node = startNode(d)!;
+      expect(node.opponent, key).toBe(opener);
+      expect(applyAction(d, node, "call").flop, key).toMatchObject({ heroSeat: defender, villainSeat: opener });
+    }
     const d = deal("BB", { BTN: "AA", BB: PAIRS["BTN>BB"].threeBet[0] });
-    expect(applyAction(d, startNode(d)!, "raise").flop).toBeNull(); // 3-bet, however it ends
+    const threeBet = applyAction(d, startNode(d)!, "raise");
+    expect(threeBet.flop).toBeNull(); // 3-bet, however it ends
+    if (threeBet.summary?.includes("flop")) expect(threeBet.summary).toMatch(/only deals a flop for a single-raised pot/);
     const f = deal("BB", { BTN: "AA", BB: "72o" });
     expect(applyAction(f, startNode(f)!, "fold").flop).toBeNull();
   });

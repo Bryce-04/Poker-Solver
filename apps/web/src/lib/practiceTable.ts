@@ -117,6 +117,9 @@ export interface Outcome {
 
 const bb = (n: number) => `${n}bb`;
 
+/** Said when a hand goes to a flop that practice does not deal: only single-raised pots have solved flops. */
+const NO_FLOP = " Practice only deals a flop for a single-raised pot, so this hand ends here.";
+
 function freshTable(): TableState {
   return {
     bets: { UTG: 0, HJ: 0, CO: 0, BTN: 0, SB: 0.5, BB: 1 },
@@ -440,7 +443,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
     }
     if (pair.callVs3.includes(botHand)) {
       table = call(table, opener, THREE_BET_TO);
-      return end(table, `${The(opener)} called your 3-bet with ${botHand}, and you see a flop.`);
+      return end(table, `${The(opener)} called your 3-bet with ${botHand}, and it goes to a flop.${NO_FLOP}`);
     }
     table = fold(table, opener);
     return end(table, `${The(opener)} folded ${botHand} to your 3-bet, and you win the pot.`);
@@ -450,14 +453,14 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
     const defender = node.opponent as Seat;
     if (action === "call") {
       table = call(table, hero, THREE_BET_TO, "You");
-      return end(table, `You call the 3-bet. You see a flop against ${the(defender)}.`);
+      return end(table, `You call the 3-bet and go to a flop against ${the(defender)}.${NO_FLOP}`);
     }
     table = raise(table, hero, FOUR_BET_TO, "4-bet", "You");
     const pair = pairFor(hero, defender) as PairRanges;
     const botHand = labelOf(deal, defender);
     if (pair.callVs4.includes(botHand)) {
       table = call(table, defender, FOUR_BET_TO);
-      return end(table, `${The(defender)} called your 4-bet with ${botHand}, and you see a flop.`);
+      return end(table, `${The(defender)} called your 4-bet with ${botHand}, and it goes to a flop.${NO_FLOP}`);
     }
     table = fold(table, defender);
     return end(table, `${The(defender)} folded ${botHand} to your 4-bet, and you win the pot.`);
@@ -465,7 +468,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
 
   // vs-4bet: fold was handled above, so this is a call.
   table = call(table, hero, FOUR_BET_TO, "You");
-  return end(table, `You call the 4-bet. You see a flop against ${the(node.opponent as Seat)}.`);
+  return end(table, `You call the 4-bet and go to a flop against ${the(node.opponent as Seat)}.${NO_FLOP}`);
 }
 
 /** The labels of the two buttons that aren't "Fold", worded for the decision. */

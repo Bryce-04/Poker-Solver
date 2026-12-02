@@ -53,28 +53,38 @@ BOARDS = [
 
 @dataclass(frozen=True)
 class Matchup:
+    """A single-raised pot: `opener` raised first in and `defender` called. Ids read opener-defender ("utg-bb")."""
+
     id: str
     name: str
-    oop: Position  # acts first on the flop
+    opener: Position
+    defender: Position
+    oop: Position  # acts first on the flop (whichever of the two sits earlier in the order after the button)
     ip: Position
     pot_bb: float
 
 
-# BB defends against an open from the CO or BTN and the SB's 0.5bb is dead money (pot 5.5). Against an SB open
-# there is no dead money (pot 5.0), and the SB is the one who acts first on the flop.
+# The pot is the open (2.5bb) from both players plus the blinds that folded: the SB's 0.5bb when the BB defends against
+# a CO, BTN, HJ or UTG open (5.5); no dead money when the SB opens and the BB defends (5.0); the BB's 1bb when the SB
+# defends (6.0); both blinds (1.5bb) when the BTN defends against an HJ or CO open (6.5). The BB is out of position against
+# everyone, the SB against everyone but the BB, and an earlier seat against the BTN.
 MATCHUPS = [
-    Matchup("btn-bb", "BB vs BTN, single-raised pot", Position.BB, Position.BTN, 5.5),
-    Matchup("co-bb", "BB vs CO, single-raised pot", Position.BB, Position.CO, 5.5),
-    Matchup("sb-bb", "SB vs BB, single-raised pot", Position.SB, Position.BB, 5.0),
+    Matchup("btn-bb", "BB vs BTN, single-raised pot", Position.BTN, Position.BB, Position.BB, Position.BTN, 5.5),
+    Matchup("co-bb", "BB vs CO, single-raised pot", Position.CO, Position.BB, Position.BB, Position.CO, 5.5),
+    Matchup("sb-bb", "SB vs BB, single-raised pot", Position.SB, Position.BB, Position.SB, Position.BB, 5.0),
+    Matchup("utg-bb", "BB vs UTG, single-raised pot", Position.UTG, Position.BB, Position.BB, Position.UTG, 5.5),
+    Matchup("hj-bb", "BB vs HJ, single-raised pot", Position.HJ, Position.BB, Position.BB, Position.HJ, 5.5),
+    Matchup("hj-btn", "HJ vs BTN, single-raised pot", Position.HJ, Position.BTN, Position.HJ, Position.BTN, 6.5),
+    Matchup("co-btn", "CO vs BTN, single-raised pot", Position.CO, Position.BTN, Position.CO, Position.BTN, 6.5),
+    Matchup("co-sb", "SB vs CO, single-raised pot", Position.CO, Position.SB, Position.SB, Position.CO, 6.0),
+    Matchup("btn-sb", "SB vs BTN, single-raised pot", Position.BTN, Position.SB, Position.SB, Position.BTN, 6.0),
 ]
 
 
 def ranges(m: Matchup) -> tuple[dict, dict]:
-    """(out of position, in position). Whoever opened has the open range; the other defends against that opener."""
-    opener = m.ip if m.ip != Position.BB else m.oop
-    defender = m.oop if m.ip != Position.BB else m.ip
-    opened, defended = open_range(opener), defend_range(opener, defender)
-    return (defended, opened) if opener == m.ip else (opened, defended)
+    """(out of position, in position). The opener has the open range; the defender defends against that opener."""
+    opened, defended = open_range(m.opener), defend_range(m.opener, m.defender)
+    return (opened, defended) if m.oop == m.opener else (defended, opened)
 
 
 def rows(trainer: RangeCfrTrainer, history: tuple[str, ...], player: int) -> dict:
