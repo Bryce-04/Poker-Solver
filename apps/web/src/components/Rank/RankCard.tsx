@@ -104,7 +104,9 @@ function Ranked({ snapshot }: { snapshot: RankSnapshot }) {
  */
 export function RankCard() {
   const { snapshot, loading, synced, signedIn, reason } = useRank();
-  const openAccount = useOpenAccountSheet();
+  // The account sheet exists only in the phone shell, opened from the top bar's button; desktop signs in from
+  // the sidebar.
+  const signInPlace = useOpenAccountSheet() ? "with the account button at the top" : "from the sidebar";
   return (
     <section className="rank-card" aria-label="Your rank" aria-busy={loading}>
       {loading ? (
@@ -121,34 +123,17 @@ export function RankCard() {
           <Link to="/drill" className="rank-card__play">
             Play the Drill
           </Link>
+          {/* Points at the one sign-in the page already has (the phone top bar's account button, or the
+              desktop sidebar) rather than offering a second Sign in button of its own. */}
           {!signedIn && (
             <p className="rank-card__note">
-              Saved on this device.{" "}
-              {openAccount ? (
-                <>
-                  <button type="button" className="rank-card__link" onClick={openAccount}>
-                    Sign in
-                  </button>{" "}
-                  to keep your rank everywhere.
-                </>
-              ) : (
-                "Sign in from the sidebar to keep your rank everywhere."
-              )}
+              Saved on this device. Sign in {signInPlace} to keep your rank everywhere.
             </p>
           )}
           {signedIn && !synced && reason === "signed-out" && (
             <p className="rank-card__note">
-              Your sign-in has expired, so this is the hands saved on this device.{" "}
-              {openAccount ? (
-                <>
-                  <button type="button" className="rank-card__link" onClick={openAccount}>
-                    Sign in again
-                  </button>{" "}
-                  to keep your rank.
-                </>
-              ) : (
-                "Sign in again from the sidebar to keep your rank."
-              )}
+              Your sign-in has expired, so this is the hands saved on this device. Sign in again {signInPlace} to
+              keep your rank.
             </p>
           )}
           {signedIn && !synced && reason !== "signed-out" && (
