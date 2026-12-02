@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PracticeTable } from "./PracticeTable";
 import { TrainPage } from "../TrainPage";
-import { MATCHUP_IDS, loadLibrary } from "../../lib/flopLibrary";
+import { MATCHUP_IDS, dealFlop, loadLibrary } from "../../lib/flopLibrary";
 import { actionLabel, applyAction, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
 import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../../lib/api";
 import { localRank, pendingCount } from "../../lib/decisionLog";
@@ -262,7 +262,7 @@ describe("the flop", () => {
     render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
     await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
     expect(screen.getByRole("button", { name: /skip to the next hand/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+    await user.click(await screen.findByRole("button", { name: /continue: see the flop/i }, FLOP_WAIT));
     const board = await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
     expect(within(board).getAllByRole("img")).toHaveLength(3);
     const mine = within(screen.getByLabelText(/your hand/i)).getAllByRole("img");
@@ -279,7 +279,7 @@ describe("the flop", () => {
     const { seed, node } = seedThatReachesAFlop();
     render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
     await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
-    await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+    await user.click(await screen.findByRole("button", { name: /continue: see the flop/i }, FLOP_WAIT));
     await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
     expect(pendingCount(null)).toBe(1); // the preflop answer only
     await user.click(document.querySelector(".train__choice") as HTMLElement);
@@ -307,6 +307,43 @@ describe("the flop", () => {
     expect(screen.getByLabelText(/session score/i)).toHaveTextContent(/of 1 right/);
   });
 
+  it("calling with a hand the solver's range does not hold says there is no solved flop, instead of dealing a new hand", async () => {
+    const user = userEvent.setup();
+    let found: { seed: number; node: ReturnType<typeof dealHand>["node"] } | null = null;
+    for (let seed = 1; seed < 3000 && !found; seed++) {
+      const { deal, node } = dealHand(mulberry32(seed), "defend");
+      if (node.correct !== "fold") continue;
+      const out = applyAction(deal, node, "call");
+      if (!out.flop) continue;
+      const lib = await loadLibrary(out.flop.matchup);
+      if (!dealFlop(lib, out.flop, mulberry32(1))) found = { seed, node };
+    }
+    expect(found, "a seed where a wrong call has no solved flop").not.toBeNull();
+    render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={found!.seed} />);
+    await user.click(screen.getByRole("button", { name: actionLabel(found!.node, "call") }));
+    expect(await screen.findByText(/there is no solved flop for/i, undefined, FLOP_WAIT)).toHaveTextContent(found!.node.hand);
+    expect(screen.queryByRole("button", { name: /continue: see the flop/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/not quite/i)).toBeInTheDocument(); // still on this hand's feedback, not a new hand
+    expect(screen.getByRole("button", { name: /^next hand$/i })).toBeInTheDocument();
+  }, 60_000);
+
+  it("a right answer that goes to a flop always has one, so Continue always works", async () => {
+    // Over many deals: every correct call or raise that reaches a library pot finds a solved flop for the hand.
+    let checked = 0;
+    for (let seed = 1; seed < 400; seed++) {
+      for (const filter of ["defend", "open"] as const) {
+        const { deal, node } = dealHand(mulberry32(seed), filter);
+        if (node.correct === "fold") continue;
+        const out = applyAction(deal, node, node.correct);
+        if (!out.flop) continue;
+        const lib = await loadLibrary(out.flop.matchup);
+        expect(dealFlop(lib, out.flop, mulberry32(seed)), `${node.kind} ${node.seat} ${node.hand}`).not.toBeNull();
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+  }, 60_000);
+
   it("a hand that checks through the flop goes on to a solved turn for the same two cards", async () => {
     // Which hands check through depends on the bot's own strategy (drawn from the seed), so try seeds until one does.
     const user = userEvent.setup();
@@ -316,7 +353,7 @@ describe("the flop", () => {
       if (node.correct !== "call" || !applyAction(deal, node, "call").flop) continue;
       const { unmount } = render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
       await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
-      await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+      await user.click(await screen.findByRole("button", { name: /continue: see the flop/i }, FLOP_WAIT));
       await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
       const check = screen.queryByRole("button", { name: /^check$/i });
       if (check && !screen.queryByText(/^the .+ bets/i)) {

@@ -6,6 +6,28 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — "Continue: see the flop" no longer deals a new hand when there is no flop
+
+Status: **proposed** (a bug found on a phone).
+
+**The bug.** After a preflop answer that goes to a flop, tapping "Continue: see the flop" sometimes showed the next preflop hand
+and no flop. The flop was looked up only on the tap, and when the library had no solved flop for the hand the table fell back
+to a fresh hand without a word. Measured over 6,000 deals: every **right** answer that reaches a library pot has a flop (668 of
+668), but a **wrong** one often does not (937 had none, 129 did): the table continues a hand after a wrong answer, and a hand the
+solver's range does not hold (a call with 74o) has no strategy to look up.
+
+**The fix.** The flop is looked up as soon as the preflop feedback shows (`PracticeTable`'s `offer`), so "Continue" is only
+offered when there is one ("Dealing the flop…" until it is known), and when there is none the feedback says so ("There is no
+solved flop for 74o in this pot: it is not in the solver's range ... Hands you would not play preflop have none"), or that the
+flop data did not load. Tests: a wrong call with no solved flop shows the message and no Continue; every right answer that reaches
+a library pot finds a flop (over 400 seeds); the existing flows wait for Continue instead of racing it.
+
+**Left alone.** The hand still continues after a wrong answer (the bots answer from their charts); only the flop is withheld.
+Giving an off-range hand a flop strategy would need solving with it in the range, and a solver's strategy for a hand with zero
+weight is not meaningful.
+
+---
+
 ## 2026-12-02 — The river: chained off the turn, and the practice table plays a hand to the last street
 
 Status: **proposed** (step 4 of adding postflop to Train and Rank; builds on the turn entry below).
