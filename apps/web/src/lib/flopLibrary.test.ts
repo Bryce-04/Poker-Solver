@@ -33,13 +33,16 @@ function rowOf(l: FlopLibrary, boardCards: string[], seat: "oop" | "ip", cards: 
 }
 
 describe("the matchups", () => {
-  it("names a library for the three single-raised pots it has solved, and nothing else", () => {
-    expect(matchupFor("BTN", "BB")).toBe("btn-bb");
-    expect(matchupFor("CO", "BB")).toBe("co-bb");
-    expect(matchupFor("SB", "BB")).toBe("sb-bb");
-    expect(matchupFor("UTG", "BB")).toBeNull();
+  it("names a library for every single-raised pot the practice table can produce, and nothing else", () => {
+    const solved: Array<[string, string, string]> = [
+      ["BTN", "BB", "btn-bb"], ["CO", "BB", "co-bb"], ["SB", "BB", "sb-bb"], ["UTG", "BB", "utg-bb"], ["HJ", "BB", "hj-bb"],
+      ["HJ", "BTN", "hj-btn"], ["CO", "BTN", "co-btn"], ["CO", "SB", "co-sb"], ["BTN", "SB", "btn-sb"],
+    ];
+    for (const [opener, defender, id] of solved) expect(matchupFor(opener as never, defender as never), id).toBe(id);
     expect(matchupFor("BB", "BTN")).toBeNull();
-    expect(MATCHUP_IDS).toHaveLength(3);
+    expect(matchupFor("UTG", "BTN")).toBeNull(); // not a pair the charts have
+    expect(MATCHUP_IDS).toHaveLength(9);
+    expect([...MATCHUP_IDS].sort()).toEqual(solved.map(([, , id]) => id).sort());
   });
 
   it("loads each file once, with 24 flops solved to the target", async () => {
@@ -50,7 +53,7 @@ describe("the matchups", () => {
       expect(await lib(id)).toBe(l);
     }
     await expect(loadLibrary("nope")).rejects.toThrow();
-  });
+  }, 60_000); // nine files of about 0.4 to 1.3 MB each
 });
 
 describe("dealing a hand onto a solved flop", () => {
@@ -173,7 +176,7 @@ describe("following a hand to the turn", () => {
   let turns: FlopLibrary;
   beforeAll(async () => {
     turns = await loadTurnLibrary("btn-bb");
-  });
+  }, 120_000);
 
   /** A flop deal where hero (out of position or in) holds these cards against the other two; the library's first board. */
   async function flopWith(heroIsOop: boolean, heroCards: [string, string], villainCards: [string, string], seed = 1) {
@@ -324,7 +327,7 @@ describe("following a hand to the river", () => {
   beforeAll(async () => {
     turns = await loadTurnLibrary("btn-bb");
     rivers = await loadRiverLibrary("btn-bb");
-  });
+  }, 120_000); // about 10 MB of data; a full parallel run on a busy machine took over the default 10s
 
   /** Plays a random BTN vs BB hand along check / call each street, as far as the libraries let it go. */
   async function play(seed: number) {

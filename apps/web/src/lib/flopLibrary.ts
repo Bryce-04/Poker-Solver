@@ -42,7 +42,17 @@ export interface FlopLibrary {
 }
 
 /** The opener and the defender of a single-raised pot, to the matchup that has been solved for it. */
-const MATCHUP_OF: Record<string, string> = { "BTN>BB": "btn-bb", "CO>BB": "co-bb", "SB>BB": "sb-bb" };
+const MATCHUP_OF: Record<string, string> = {
+  "BTN>BB": "btn-bb",
+  "CO>BB": "co-bb",
+  "SB>BB": "sb-bb",
+  "UTG>BB": "utg-bb",
+  "HJ>BB": "hj-bb",
+  "HJ>BTN": "hj-btn",
+  "CO>BTN": "co-btn",
+  "CO>SB": "co-sb",
+  "BTN>SB": "btn-sb",
+};
 
 export const matchupFor = (opener: Seat, defender: Seat): string | null => MATCHUP_OF[`${opener}>${defender}`] ?? null;
 
@@ -52,6 +62,12 @@ const LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
   "btn-bb": () => import("../data/flop-library/btn-bb.json"),
   "co-bb": () => import("../data/flop-library/co-bb.json"),
   "sb-bb": () => import("../data/flop-library/sb-bb.json"),
+  "utg-bb": () => import("../data/flop-library/utg-bb.json"),
+  "hj-bb": () => import("../data/flop-library/hj-bb.json"),
+  "hj-btn": () => import("../data/flop-library/hj-btn.json"),
+  "co-btn": () => import("../data/flop-library/co-btn.json"),
+  "co-sb": () => import("../data/flop-library/co-sb.json"),
+  "btn-sb": () => import("../data/flop-library/btn-sb.json"),
 };
 
 const loaded = new Map<string, Promise<FlopLibrary>>();
@@ -346,9 +362,11 @@ export function followUp(deal: FlopDeal, action: DrillAction, rng: Rng, next: Fl
   /** The hand reaches the next street along `line`, if a solved one exists for these two hands; otherwise it stops. */
   const go = (line: string, text: string): FollowUp => {
     const turn = next ? (nextStreet === "turn" ? dealTurn : dealRiver)(next, deal, line, rng) : null;
-    return turn
-      ? { kind: "next", line, text, turn }
-      : { kind: "end", text: `${text} The hand goes on, but there is no solved ${nextStreet} for these cards, so practice stops here.` };
+    if (turn) return { kind: "next", line, text, turn };
+    const why = hasNextLibrary(deal.setup.matchup, deal.spot.board.length)
+      ? `there is no solved ${nextStreet} for these cards`
+      : `practice only deals the ${nextStreet} for BTN vs BB pots`;
+    return { kind: "end", text: `${text} The hand goes on, but ${why}, so it stops here.` };
   };
 
   if (heroIsOop) {

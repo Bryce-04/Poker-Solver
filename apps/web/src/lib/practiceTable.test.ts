@@ -1,5 +1,6 @@
 import pairData from "../data/preflop-pairs.json";
 import opens from "../data/open-ranges.json";
+import { RANKS } from "./hands";
 import { cardsFor } from "./openRanges";
 import {
   FOUR_BET_TO,
@@ -15,6 +16,7 @@ import {
   mulberry32,
   neighbours,
   nodeFor,
+  PAIR_KEYS,
   startNode,
   type Deal,
   type Seat,
@@ -231,10 +233,18 @@ describe("which hands go to a flop", () => {
     expect(out.flop!.villainCards).toEqual(cards(bb));
   });
 
-  it("a pair the library has not solved, a 3-bet pot and a fold never reach a library flop", () => {
-    expect(call("BB", { UTG: "AA", BB: "KQs" }).flop).toBeNull(); // UTG vs BB is not solved
+  it("every single-raised pair the charts have goes to a library flop; a 3-bet pot and a fold never do", () => {
+    for (const key of Object.keys(PAIRS)) {
+      const [opener, defender] = key.split(">") as [Seat, Seat];
+      const d = deal(defender, { [opener]: OPENS[opener][0], [defender]: PAIRS[key].flat[0] });
+      const node = startNode(d)!;
+      expect(node.opponent, key).toBe(opener);
+      expect(applyAction(d, node, "call").flop, key).toMatchObject({ heroSeat: defender, villainSeat: opener });
+    }
     const d = deal("BB", { BTN: "AA", BB: PAIRS["BTN>BB"].threeBet[0] });
-    expect(applyAction(d, startNode(d)!, "raise").flop).toBeNull(); // 3-bet, however it ends
+    const threeBet = applyAction(d, startNode(d)!, "raise");
+    expect(threeBet.flop).toBeNull(); // 3-bet, however it ends
+    if (threeBet.summary?.includes("flop")) expect(threeBet.summary).toMatch(/only deals a flop for a single-raised pot/);
     const f = deal("BB", { BTN: "AA", BB: "72o" });
     expect(applyAction(f, startNode(f)!, "fold").flop).toBeNull();
   });
@@ -302,6 +312,90 @@ describe("dealing", () => {
     const seen = new Set<boolean>();
     for (let i = 0; i < 200; i++) seen.add(isCloseCall(dealHand(rng, "all", false).node));
     expect(seen).toEqual(new Set([true, false]));
+  });
+
+  describe("the mix: about half the hands are plays, all of them close calls", () => {
+    const share = (filter: "all" | "open" | "defend", n = 3000) => {
+      const rng = mulberry32(77);
+      const counts = { fold: 0, call: 0, raise: 0 };
+      for (let i = 0; i < n; i++) counts[dealHand(rng, filter).node.correct]++;
+      return { ...counts, play: (counts.call + counts.raise) / n, n };
+    };
+
+    it("deals about half plays and half folds in every mode", () => {
+      for (const filter of ["all", "open", "defend"] as const) {
+        const { play } = share(filter);
+        expect(play, filter).toBeGreaterThan(0.45);
+        expect(play, filter).toBeLessThan(0.55);
+      }
+    });
+
+    it("the plays are both kinds: raises when first in, and calls and 3-bets when defending", () => {
+      const open = share("open");
+      expect(open.call).toBe(0); // first in there is only raise or fold
+      expect(open.raise / open.n).toBeGreaterThan(0.45);
+      const defend = share("defend");
+      expect(defend.call / defend.n).toBeGreaterThan(0.2);
+      expect(defend.raise / defend.n).toBeGreaterThan(0.2);
+    });
+
+    it("a hand you play usually goes on: a re-raise to answer a good share of the time, and few end in folds", () => {
+      const rng = mulberry32(12);
+      let played = 0, reraised = 0, endedAtOnce = 0;
+      for (let i = 0; i < 2000; i++) {
+        const { deal: d, node } = dealHand(rng, "all");
+        if (node.correct === "fold") continue;
+        played++;
+        const out = applyAction(d, node, node.correct);
+        if (out.next) reraised++;
+        else if (!out.flop && !/flop/.test(out.summary ?? "")) endedAtOnce++;
+      }
+      expect(reraised / played).toBeGreaterThan(0.2); // was about 7% when hands were dealt at random
+      expect(endedAtOnce / played).toBeLessThan(0.35);
+    });
+
+    it("deals exactly the close-call spots, worked out here independently, and all of them over time", () => {
+      const labels = RANKS.flatMap((a, i) => RANKS.flatMap((b, j) => (i === j ? [a + b] : i < j ? [a + b + "s", a + b + "o"] : [])));
+      const expected = new Set<string>();
+      const add = (kind: "open" | "vs-open", hero: Seat, opponent: Seat | null) => {
+        for (const hand of labels) if (isCloseCall(nodeFor({ kind, hero, opponent, hand }))) expected.add(`${kind}|${hero}|${opponent}|${hand}`);
+      };
+      for (const seat of ["UTG", "HJ", "CO", "BTN", "SB"] as Seat[]) add("open", seat, null);
+      for (const [opener, defender] of PAIR_KEYS) add("vs-open", defender, opener);
+      expect(expected.size).toBe(801);
+      const seen = new Set<string>();
+      const rng = mulberry32(5);
+      for (let i = 0; i < 40000; i++) {
+        const { node } = dealHand(rng);
+        const key = `${node.kind}|${node.seat}|${node.opponent}|${node.hand}`;
+        expect(expected.has(key), key).toBe(true);
+        seen.add(key);
+      }
+      expect(seen.size / expected.size).toBeGreaterThan(0.97);
+    });
+
+    it("the table is dealt to fit the spot: the bots in front fold, the opener really opens, no card is repeated", () => {
+      const rng = mulberry32(21);
+      for (let i = 0; i < 1500; i++) {
+        const { deal: d, node } = dealHand(rng);
+        expect(new Set(SEATS.flatMap((x) => d.hands[x])).size).toBe(12);
+        expect(labelFor(...d.hands[node.seat])).toBe(node.hand);
+        const log = node.table.log.join(" | ");
+        if (node.kind === "vs-open") {
+          expect(log).toContain(`${node.opponent} raises to 2.5bb`);
+          expect(OPENS[node.opponent as string]).toContain(labelFor(...d.hands[node.opponent as Seat]));
+        } else {
+          expect(log).not.toContain("raises"); // nobody has opened in front of you
+        }
+      }
+    });
+
+    it("is quick: no searching, so ten thousand hands take a fraction of a second", () => {
+      const rng = mulberry32(3);
+      const start = performance.now();
+      for (let i = 0; i < 10000; i++) dealHand(rng);
+      expect(performance.now() - start).toBeLessThan(3000); // about 0.5s here; generous so a slow machine does not flake
+    });
   });
 
   it("the big blind never gets a first-in decision and no one is dealt the same card twice", () => {
