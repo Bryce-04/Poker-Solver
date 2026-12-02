@@ -188,8 +188,9 @@ describe("CoachPhone", () => {
     expect(box).toHaveValue("line one\nline two");
     expect(mockCreate).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Send" }));
-    expect(mockSend).toHaveBeenCalledWith("c9", "line one\nline two", undefined);
-    expect(where()).toBe("/coach/c9");
+    // Creating the conversation, sending, and navigating happen one after another, so wait for them (it raced on a slow machine).
+    await waitFor(() => expect(mockSend).toHaveBeenCalledWith("c9", "line one\nline two", undefined));
+    await waitFor(() => expect(where()).toBe("/coach/c9"));
   });
 
   it("Add cards picks rank then suit, and adds them to the message", async () => {
