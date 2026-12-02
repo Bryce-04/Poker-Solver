@@ -292,6 +292,24 @@ def test_gemini_failing_otherwise_is_internal_and_counts(auth_headers, model):
     assert client.get("/coach/usage", headers=auth_headers).json()["used"] == 1
 
 
+@pytest.mark.parametrize("failure", [train_coach.CoachUnavailable("empty"), train_coach.CoachBusy("all 429")])
+def test_gemini_failing_after_the_answer_is_shown_ends_the_turn_quietly(auth_headers, model, monkeypatch, failure):
+    """The result card is on screen; only the words after it are missing. No error under the
+    answer, and no Try again that asks the whole question over."""
+    monkeypatch.setattr(solver_tools, "solve_spot", lambda spot: CANNED_SOLVE)
+    model.turns += [[call("describe_spot", **BTN_AQ)], [call("solve_current_spot")], failure]
+    _, body = ask(auth_headers)
+    assert body["status"] == "idle"
+    assert kinds(body) == ["user_text", "spot_card", "solving", "result_card"]
+
+
+def test_gemini_failing_after_only_the_spot_card_is_still_an_error(auth_headers, model):
+    model.turns += [[call("describe_spot", **BTN_AQ)], train_coach.CoachUnavailable("empty")]
+    _, body = ask(auth_headers)
+    assert body["status"] == "error"
+    assert body["messages"][-1]["payload"]["kind"] == "internal"
+
+
 def test_no_key_is_an_error_and_gives_the_message_back(auth_headers, monkeypatch):
     monkeypatch.setattr(gemini, "get_model", lambda: None)
     _, body = ask(auth_headers)
