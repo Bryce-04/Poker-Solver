@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { TrainPage } from "./TrainPage";
 import { GROUP_ORDER, LESSONS } from "../lib/lessons";
 import { readProgress } from "../lib/progress";
-import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../lib/api";
+import { askCoach, fetchProgress, fetchRank, fetchRankedRating, listRankedSets, postDecisions, putProgress } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 vi.mock("../lib/api", () => ({
@@ -13,6 +13,11 @@ vi.mock("../lib/api", () => ({
   putProgress: vi.fn(),
   fetchRank: vi.fn(),
   postDecisions: vi.fn(),
+  fetchRankedRating: vi.fn(),
+  listRankedSets: vi.fn(),
+  dealRankedSet: vi.fn(),
+  getRankedSet: vi.fn(),
+  submitRankedSet: vi.fn(),
 }));
 vi.mock("../lib/auth", () => ({ useAuth: vi.fn() }));
 const mockAsk = vi.mocked(askCoach);
@@ -39,11 +44,29 @@ beforeEach(() => {
   // Playing the table records decisions and, signed in, uploads them; give those calls an answer.
   vi.mocked(fetchRank).mockResolvedValue({ kind: "network-error" });
   vi.mocked(postDecisions).mockResolvedValue({ kind: "network-error" });
+  // Opening the ranked screen loads its rating and history.
+  vi.mocked(fetchRankedRating).mockResolvedValue({ kind: "network-error" });
+  vi.mocked(listRankedSets).mockResolvedValue({ kind: "network-error" });
   mockUseAuth.mockReset();
   mockUseAuth.mockReturnValue({ status: "signed-in", email: "a@b.c" });
 });
 
 describe("Train hub", () => {
+  it("has a Ranked 6-max card that opens the ranked screen, and Back returns to the hub", async () => {
+    const user = userEvent.setup();
+    renderTrain();
+    await user.click(screen.getByRole("button", { name: /ranked 6-max/i }));
+    expect(await screen.findByRole("heading", { name: "Ranked" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /start a set/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /back/i }));
+    expect(screen.getByRole("button", { name: /ranked 6-max/i })).toBeInTheDocument();
+  });
+
+  it("opens the ranked screen straight from ?ranked=1", async () => {
+    renderTrain("/train?ranked=1");
+    expect(await screen.findByRole("heading", { name: "Ranked" })).toBeInTheDocument();
+  });
+
   it("lists every lesson, links to the full-screen Drill, and shows what is coming", () => {
     renderTrain();
     for (const lesson of LESSONS) {

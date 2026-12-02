@@ -17,6 +17,7 @@ import { isPracticeFilter, type PracticeFilter } from "../lib/practiceTable";
 import { readProgress, syncProgress, writeProgress } from "../lib/progress";
 import { CoachPanel } from "./train/CoachPanel";
 import { PracticeTable } from "./train/PracticeTable";
+import { RankedTable } from "./train/RankedTable";
 import "./TrainPage.css";
 
 /**
@@ -32,6 +33,9 @@ export function TrainPage() {
   // server too (lib/progress.ts). Keyed by account so a sign-in or an account
   // switch starts the screen fresh.
   const account = auth.status === "signed-in" ? (auth.email ?? "account") : null;
+  if (params.get("ranked") === "1") {
+    return <RankedTable onExit={() => setParams({}, { replace: false })} />;
+  }
   const practice = params.get("practice");
   if (isPracticeFilter(practice)) {
     return (
@@ -60,6 +64,7 @@ export function TrainPage() {
       account={account}
       onOpen={(id) => setParams({ lesson: id })}
       onPractice={() => setParams({ practice: "all" })}
+      onRanked={() => setParams({ ranked: "1" })}
     />
   );
 }
@@ -68,10 +73,12 @@ function TrainHub({
   account,
   onOpen,
   onPractice,
+  onRanked,
 }: {
   account: string | null;
   onOpen: (id: string) => void;
   onPractice: () => void;
+  onRanked: () => void;
 }) {
   // This device's copy now; the account's server copy replaces it once synced.
   const [progress, setProgress] = useState(() => readProgress(account));
@@ -152,6 +159,17 @@ function TrainHub({
             <span className="train__card-title">6-max practice table</span>
             <span className="train__card-sub">
               Play preflop hands at a full table: the bots follow the charts and every decision of yours is graded.
+            </span>
+          </span>
+          <span className="train__chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+        <button type="button" className="train__card" onClick={onRanked}>
+          <span className="train__card-main">
+            <span className="train__card-title">Ranked 6-max</span>
+            <span className="train__card-sub">
+              A timed set of 15 hands with no answers until the end, graded by the server. It counts toward your rank.
             </span>
           </span>
           <span className="train__chevron" aria-hidden="true">

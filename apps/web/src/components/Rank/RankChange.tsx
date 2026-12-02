@@ -12,14 +12,16 @@ import "./Rank.css";
  * uploads what is waiting first (so the server's count is current), shows a placeholder for that moment, and if
  * the server can't be reached uses the device's own count. A promotion gets a short celebration and a tap of
  * haptics (if the player has turned them on); a demotion is calm and points forward.
+ *
+ * `after` is for a result that already carries the rank afterwards (a ranked set's does): then nothing is synced here.
  */
-export function RankChange({ before }: { before: RankSnapshot | null }) {
+export function RankChange({ before, after: given }: { before: RankSnapshot | null; after?: RankSnapshot }) {
   const { account } = useRank();
   // Signed out, the device's own count is the answer and is worked out as it is drawn. Signed in, it is the
   // server's rank, which arrives once what is waiting has been uploaded.
   const [fromServer, setFromServer] = useState<{ account: string; snapshot: RankSnapshot } | null>(null);
   useEffect(() => {
-    if (account === null) return;
+    if (given || account === null) return; // a result that already carries the rank after needs no sync
     let cancelled = false;
     void flushSync(account).then((r) => {
       if (!cancelled) setFromServer({ account, snapshot: r.snapshot });
@@ -27,8 +29,8 @@ export function RankChange({ before }: { before: RankSnapshot | null }) {
     return () => {
       cancelled = true;
     };
-  }, [account]);
-  const after = account === null ? localRank(null) : fromServer?.account === account ? fromServer.snapshot : null;
+  }, [account, given]);
+  const after = given ?? (account === null ? localRank(null) : fromServer?.account === account ? fromServer.snapshot : null);
 
   // With no earlier rank to compare with, say where you stand rather than guess at movement.
   const change = after ? (before ? describeChange(before, after) : currentChange(after)) : null;
