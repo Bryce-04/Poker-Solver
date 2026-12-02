@@ -6,6 +6,27 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — The rating and ranked requests give up after 45 seconds, and the Train card says what it is doing
+
+Status: **proposed** (PR `rank-request-timeouts`).
+
+**What.** The Train card's ratings (and the ranked calls) had no time limit. When the server didn't answer, the card stayed on its
+grey placeholder forever. That happened for real: a dev site pointed at a network address that had since changed (the Mac moved
+networks), so every request hung with nothing to say why. Now `GET /rank`, `POST /rank/decisions` and every ranked call give up
+after `RANK_TIMEOUT_MS` (45 s) and report "no connection", which the app already handles (the card says Ranked "needs a connection"
+and shows the Drill rating from the device; a ranked set says the server may be waking up and offers Try again). While it waits the
+card now says "Loading your ratings…", and after 8 s "Still loading. The server may be waking up, which can take up to a minute."
+
+**Choices.** 45 s is long enough for Render's free tier to wake (30 to 50 s) and short enough that a screen never waits forever.
+Capacitor's web build ignores the request options' own timeouts, so the limit is a timer in `lib/api.ts` (`withTimeout`, which never
+leaves a timer running); the native build also gets `connectTimeout` / `readTimeout`.
+
+**Verified.** Unit tests (a request that never answers gives up at the limit, not a second before; a prompt answer leaves no timer; the
+card's two messages), which fail when the limit is broken. In Chrome with the API never answering: "Loading your ratings…" at 0 s,
+"Still loading…" at 8 s, and at 45 s the card shows "Your Ranked rating needs a connection to the server" with the Drill rating.
+
+---
+
 ## 2026-12-02 — Two separate ratings: Drill and Ranked (and Practice isn't rated)
 
 Status: **proposed** (on branch `ranked-6max`, not merged). Supersedes the single blended Rank in the 2026-12-01 "Rank" entry.

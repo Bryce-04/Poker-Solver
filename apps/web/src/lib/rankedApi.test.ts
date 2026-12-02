@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dealRankedSet, fetchRankedRating, getRankedSet, listRankedSets, submitRankedSet } from "./api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RANK_TIMEOUT_MS, dealRankedSet, fetchRankedRating, getRankedSet, listRankedSets, submitRankedSet } from "./api";
 import { getAccessToken } from "./auth";
 
 vi.mock("./auth", () => ({ getAccessToken: vi.fn() }));
@@ -169,5 +169,24 @@ describe("fetchRankedRating and listRankedSets", () => {
   it("refuses a malformed history", async () => {
     requestMock.mockResolvedValue({ status: 200, data: [{ id: "a", dealt_at: 1, status: "weird", correct: null, total: 15 }] });
     expect((await listRankedSets()).kind).toBe("error");
+  });
+});
+
+describe("a server that never answers", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is reported as no connection after the time limit for every ranked call", async () => {
+    vi.useFakeTimers();
+    requestMock.mockReturnValue(new Promise(() => {}));
+    const calls = [dealRankedSet(), getRankedSet("x"), submitRankedSet("x", []), fetchRankedRating(), listRankedSets()];
+    await vi.advanceTimersByTimeAsync(RANK_TIMEOUT_MS + 100);
+    for (const result of await Promise.all(calls)) expect(result).toEqual({ kind: "network-error" });
+  });
+
+  it("leaves no timer running after a prompt answer", async () => {
+    vi.useFakeTimers();
+    requestMock.mockResolvedValue({ status: 410, data: { detail: "That set is over." } });
+    expect((await getRankedSet("x")).kind).toBe("error");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

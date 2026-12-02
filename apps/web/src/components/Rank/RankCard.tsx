@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOpenAccountSheet } from "../../lib/mobileShell";
 import type { RankSnapshot, Track } from "../../lib/rank";
@@ -31,6 +31,23 @@ function Bar({ fraction, label }: { fraction: number; label: string }) {
     </div>
   );
 }
+
+/** True once `active` has been true for `ms` (and false again when it stops). For saying "still loading" after a while. */
+function useAfter(ms: number, active: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setTimeout(() => setLate(true), ms);
+    return () => {
+      window.clearTimeout(timer);
+      setLate(false);
+    };
+  }, [ms, active]);
+  return late;
+}
+
+/** How long the card waits before admitting it is taking a while. */
+export const SLOW_LOADING_MS = 8_000;
 
 /** What each rating measures, in a few words. */
 const WHAT: Record<Track, string> = {
@@ -146,6 +163,7 @@ function RatingRow({
  */
 export function RankCard() {
   const { ratings, loading, synced, signedIn, reason } = useRank();
+  const slow = useAfter(SLOW_LOADING_MS, loading);
   // The account sheet exists only in the phone shell, opened from the top bar's button; desktop signs in from
   // the sidebar.
   const signInPlace = useOpenAccountSheet() ? "with the account button at the top" : "from the sidebar";
@@ -158,11 +176,17 @@ export function RankCard() {
   return (
     <section className="rank-card" aria-label="Your ratings" aria-busy={loading}>
       {loading ? (
-        <div className="rank-card__skeleton" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
+        <>
+          <div className="rank-card__skeleton" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          {/* Said, not just shown: a placeholder alone looks frozen. After a while it says why it might be slow. */}
+          <p className="rank-card__text rank-card__loading" role="status">
+            {slow ? "Still loading. The server may be waking up, which can take up to a minute." : "Loading your ratings…"}
+          </p>
+        </>
       ) : (
         <div aria-live="polite">
           <RatingRow
