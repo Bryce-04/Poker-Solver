@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { PlayingCard } from "../../components/PlayingCard/PlayingCard";
 import type { Grade } from "../../lib/drill";
-import { MATCHUP_IDS, dealFlop, loadLibrary, randomFlop, type FlopDeal, type FlopSetup } from "../../lib/flopLibrary";
+import {
+  MATCHUP_IDS,
+  dealFlop,
+  followUp,
+  hasNextLibrary,
+  loadLibrary,
+  loadNextLibrary,
+  randomFlop,
+  type FlopDeal,
+  type FlopLibrary,
+  type FlopSetup,
+} from "../../lib/flopLibrary";
 import {
   SEATS,
   actionLabel,
@@ -116,6 +127,26 @@ export function PracticeTable({
       .then((deal) => showFlop(deal, token, filter));
   }
 
+  // The library for the street after the one on screen is fetched as soon as it shows, so that when you answer, the next
+  // street is already known to exist (and "Continue" is only offered when it does).
+  const nextLibrary = useRef<FlopLibrary | null>(null);
+  const shownMatchup = flop?.status === "ready" ? flop.deal.setup.matchup : null;
+  const shownLength = flop?.status === "ready" ? flop.deal.spot.board.length : 0;
+  useEffect(() => {
+    nextLibrary.current = null;
+    if (shownMatchup && hasNextLibrary(shownMatchup, shownLength)) {
+      let live = true;
+      loadNextLibrary(shownMatchup, shownLength)
+        .then((lib) => {
+          if (live) nextLibrary.current = lib;
+        })
+        .catch(() => {});
+      return () => {
+        live = false;
+      };
+    }
+  }, [shownMatchup, shownLength]);
+
   function startRandomFlop() {
     const token = ++latest.current;
     setFlop({ status: "loading" });
@@ -179,10 +210,20 @@ export function PracticeTable({
       {flop ? (
         flop.status === "loading" ? (
           <p className="train__text" role="status">
-            Dealing the flop…
+            Dealing…
           </p>
         ) : (
-          <FlopStep key={flop.deal.spot.id} deal={flop.deal} onGraded={flopGraded} onNext={() => newHand()} />
+          <FlopStep
+            key={flop.deal.spot.id}
+            deal={flop.deal}
+            onGraded={flopGraded}
+            followUp={(action) => followUp(flop.deal, action, rng, nextLibrary.current)}
+            onContinue={(turn) => {
+              latest.current++;
+              setFlop({ status: "ready", deal: turn });
+            }}
+            onNext={() => newHand()}
+          />
         )
       ) : (
         <>

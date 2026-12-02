@@ -16,6 +16,13 @@ export interface LibraryNode {
 
 export interface LibraryBoard {
   board: string[];
+  /** Turn library only: the flop it follows, the flop line that was played, and the pot and stacks that line leaves. */
+  flop?: string[];
+  /** The flop line (turn library) or, in the river library, the line played on the turn; `flopLine` is then the flop's. */
+  line?: string;
+  flopLine?: string;
+  potBb?: number;
+  stackBb?: number;
   exploitabilityPct: number;
   oop: string[];
   ip: string[];
@@ -27,8 +34,9 @@ export interface FlopLibrary {
   name: string;
   oop: Seat;
   ip: Seat;
-  potBb: number;
-  stackBb: number;
+  /** The flop library's pot and stacks; the turn library gives them per board, since each flop line leaves its own. */
+  potBb?: number;
+  stackBb?: number;
   worstExploitabilityPct: number;
   boards: LibraryBoard[];
 }
@@ -61,6 +69,56 @@ export function loadLibrary(id: string): Promise<FlopLibrary> {
   return pending;
 }
 
+const TURN_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
+  "btn-bb": () => import("../data/turn-library/btn-bb.json"),
+};
+
+const RIVER_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
+  "btn-bb": () => import("../data/river-library/btn-bb.json"),
+};
+
+/** The matchups that have a turn library (a subset of the flop library's). */
+export const hasTurnLibrary = (matchup: string): boolean => matchup in TURN_LOADERS;
+export const hasRiverLibrary = (matchup: string): boolean => matchup in RIVER_LOADERS;
+
+/** Whether the street after a board of this many cards has solved spots for the matchup. */
+export const hasNextLibrary = (matchup: string, boardLength: number): boolean =>
+  boardLength === 3 ? hasTurnLibrary(matchup) : boardLength === 4 ? hasRiverLibrary(matchup) : false;
+
+const loadedTurns = new Map<string, Promise<FlopLibrary>>();
+const loadedRivers = new Map<string, Promise<FlopLibrary>>();
+
+/** Loads a matchup's turn library once, like `loadLibrary`. */
+export function loadTurnLibrary(id: string): Promise<FlopLibrary> {
+  let pending = loadedTurns.get(id);
+  if (!pending) {
+    const load = TURN_LOADERS[id];
+    if (!load) return Promise.reject(new Error(`no turn library for ${id}`));
+    pending = load().then((m) => m.default as FlopLibrary);
+    pending.catch(() => loadedTurns.delete(id));
+    loadedTurns.set(id, pending);
+  }
+  return pending;
+}
+
+/** Loads a matchup's river library once, like `loadLibrary`. */
+export function loadRiverLibrary(id: string): Promise<FlopLibrary> {
+  let pending = loadedRivers.get(id);
+  if (!pending) {
+    const load = RIVER_LOADERS[id];
+    if (!load) return Promise.reject(new Error(`no river library for ${id}`));
+    pending = load().then((m) => m.default as FlopLibrary);
+    pending.catch(() => loadedRivers.delete(id));
+    loadedRivers.set(id, pending);
+  }
+  return pending;
+}
+
+/** The library for the street that follows a board of this many cards (3 -> the turn, 4 -> the river). */
+export function loadNextLibrary(id: string, boardLength: number): Promise<FlopLibrary> {
+  return boardLength === 3 ? loadTurnLibrary(id) : loadRiverLibrary(id);
+}
+
 /** Who holds what when the flop comes down. */
 export interface FlopSetup {
   matchup: string;
@@ -77,6 +135,11 @@ export interface FlopDeal {
   /** What the opponent did before you, in words ("The BB checks."), or "" when you act first. */
   botLine: string;
   heroIsOop: boolean;
+  /** The library board this was dealt on, and the opponent's row in it, so its answer to your play can be drawn. */
+  board: LibraryBoard;
+  villainRow: number;
+  /** How the hand got here, for a turn ("The flop was checked through."); empty on the flop. */
+  story: string;
 }
 
 /** A hand is a close call on the flop when no action is played this often: the answer is not obvious. */
@@ -119,6 +182,26 @@ function drawBotAction(node: LibraryNode, row: number, rng: Rng): DrillAction {
   return options.find(([, w]) => w > 0)![0];
 }
 
+const LINE_STORY: Record<"flop" | "turn", Record<string, string>> = {
+  flop: {
+    "check-check": "The flop was checked through.",
+    "bet_small-call": "On the flop there was a small bet (25% of the pot) and a call.",
+    "bet_medium-call": "On the flop there was a bet of three-quarters of the pot and a call.",
+  },
+  turn: {
+    "check-check": "The turn was checked through.",
+    "bet_small-call": "On the turn there was a small bet (25% of the pot) and a call.",
+    "bet_medium-call": "On the turn there was a bet of three-quarters of the pot and a call.",
+  },
+};
+
+/** How the hand got to this board: the flop line for a turn, the flop and turn lines for a river. */
+function storyOf(board: LibraryBoard): string {
+  if (!board.line) return "";
+  if (board.flopLine) return `${LINE_STORY.flop[board.flopLine] ?? ""} ${LINE_STORY.turn[board.line] ?? ""}`.trim();
+  return LINE_STORY.flop[board.line] ?? "";
+}
+
 function describeBot(spot: DrillSpot, villain: Seat): string {
   if (spot.situation === "first_to_act") return "";
   if (spot.situation === "facing_check") return `The ${villain} checks.`;
@@ -142,19 +225,27 @@ function buildDeal(lib: FlopLibrary, board: LibraryBoard, setup: FlopSetup, rng:
   const node = board.nodes[nodeName];
   if (!node) return null;
   const spot: DrillSpot = {
-    id: `${lib.id}:${board.board.join("")}:${nodeName}:${norm(setup.heroCards[0], setup.heroCards[1])}`,
+    id: `${lib.id}:${board.board.join("")}:${board.line ? `${board.line}:` : ""}${nodeName}:${norm(setup.heroCards[0], setup.heroCards[1])}`,
     board: board.board,
     heroPosition: setup.heroSeat,
     villainPosition: setup.villainSeat,
     situation: heroIsOop ? "first_to_act" : facing ? "facing_bet" : "facing_check",
     ...(facing ? { facing } : {}),
-    potBb: lib.potBb,
-    stackBb: lib.stackBb,
+    potBb: (board.potBb ?? lib.potBb) as number,
+    stackBb: (board.stackBb ?? lib.stackBb) as number,
     hand: setup.heroCards,
     actions: node.actions,
     mix: toMix(node, heroRow),
   };
-  return { setup, spot, botLine: describeBot(spot, setup.villainSeat), heroIsOop };
+  return {
+    setup,
+    spot,
+    botLine: describeBot(spot, setup.villainSeat),
+    heroIsOop,
+    board,
+    villainRow,
+    story: storyOf(board),
+  };
 }
 
 /**
@@ -217,4 +308,97 @@ export function randomFlop(lib: FlopLibrary, rng: Rng): FlopDeal | null {
     fallback ??= deal;
   }
   return fallback;
+}
+
+// --- following the hand to the next street ------------------------------------------------------------
+
+/** What happens after your play on a street: the hand goes on to the next street along `line`, or it ends. */
+export type FollowUp =
+  /** The hand goes on: `turn` is the next street already dealt for these two hands. */
+  | { kind: "next"; line: string; text: string; turn: FlopDeal }
+  | { kind: "end"; text: string };
+
+/** The flop lines the turn library covers, by what your action and the opponent's answer make. */
+const FOLLOWED = new Set(["bet_small", "bet_medium"]);
+
+/** Draws from a node's row, whichever actions are allowed (weights are whole percents). */
+function drawFrom(node: LibraryNode, row: number, rng: Rng): DrillAction {
+  const total = node.p[row].reduce((s, w) => s + w, 0);
+  let roll = rng() * total;
+  for (let k = 0; k < node.actions.length; k++) {
+    roll -= node.p[row][k];
+    if (roll < 0) return node.actions[k];
+  }
+  return node.actions[node.actions.length - 1];
+}
+
+const NOT_FOLLOWED = "The hand goes on, but practice stops here: the next street is only dealt for a check-back or a called bet.";
+
+/**
+ * After you choose on the flop: the opponent answers from its own strategy for its actual hand, and the hand either
+ * reaches the turn along a line the turn library has (checked through, or a small or medium bet called) or ends here.
+ */
+export function followUp(deal: FlopDeal, action: DrillAction, rng: Rng, next: FlopLibrary | null): FollowUp {
+  if (deal.spot.board.length >= 5) return { kind: "end", text: "That was the last street practice deals." };
+  const nextStreet = deal.spot.board.length === 3 ? "turn" : "river";
+  const villain = deal.setup.villainSeat;
+  const { board, villainRow, heroIsOop, spot } = deal;
+  /** The hand reaches the next street along `line`, if a solved one exists for these two hands; otherwise it stops. */
+  const go = (line: string, text: string): FollowUp => {
+    const turn = next ? (nextStreet === "turn" ? dealTurn : dealRiver)(next, deal, line, rng) : null;
+    return turn
+      ? { kind: "next", line, text, turn }
+      : { kind: "end", text: `${text} The hand goes on, but there is no solved ${nextStreet} for these cards, so practice stops here.` };
+  };
+
+  if (heroIsOop) {
+    if (action === "check") {
+      const bot = drawFrom(board.nodes.check, villainRow, rng);
+      return bot === "check"
+        ? go("check-check", `You check and the ${villain} checks behind.`)
+        : { kind: "end", text: `You check and the ${villain} bets. ${NOT_FOLLOWED}` };
+    }
+    if (FOLLOWED.has(action)) {
+      const bot = drawFrom(board.nodes[action], villainRow, rng);
+      if (bot === "call") return go(`${action}-call`, `You bet and the ${villain} calls.`);
+      if (bot === "fold") return { kind: "end", text: `You bet and the ${villain} folds. You win the pot.` };
+      return { kind: "end", text: `You bet and the ${villain} raises. ${NOT_FOLLOWED}` };
+    }
+    return { kind: "end", text: NOT_FOLLOWED };
+  }
+
+  if (spot.situation === "facing_check") {
+    return action === "check" ? go("check-check", "You check behind.") : { kind: "end", text: NOT_FOLLOWED };
+  }
+  if (action === "fold") return { kind: "end", text: "You fold. The hand is over." };
+  if (action === "call" && spot.facing && FOLLOWED.has(spot.facing)) {
+    return go(`${spot.facing}-call`, `You call the ${villain}'s bet.`);
+  }
+  return { kind: "end", text: NOT_FOLLOWED };
+}
+
+/**
+ * The turn for a hand that played `line` on `flop`: the turn library's solved turn for that flop and line, if both hands
+ * are live in the narrowed ranges and the dealt card is not one of theirs. Null otherwise (the hand ends at the flop).
+ */
+export function dealTurn(lib: FlopLibrary, flop: FlopDeal, line: string, rng: Rng): FlopDeal | null {
+  const flopCards = flop.spot.board.join();
+  const held = [...flop.setup.heroCards, ...flop.setup.villainCards];
+  const entry = lib.boards.find((b) => b.line === line && b.flop?.join() === flopCards);
+  if (!entry || sharesCard(entry.board, held)) return null;
+  return buildDeal(lib, entry, flop.setup, rng);
+}
+
+/**
+ * The river for a hand that played `line` on the turn: the river library's solved river for that flop line, turn card and
+ * turn line, if both hands are live in the narrowed ranges and the dealt card is not one of theirs. Null otherwise.
+ */
+export function dealRiver(lib: FlopLibrary, turn: FlopDeal, line: string, rng: Rng): FlopDeal | null {
+  const turnCards = turn.spot.board.join();
+  const held = [...turn.setup.heroCards, ...turn.setup.villainCards];
+  const entry = lib.boards.find(
+    (b) => b.flopLine === turn.board.line && b.line === line && b.board.slice(0, 4).join() === turnCards,
+  );
+  if (!entry || sharesCard(entry.board, held)) return null;
+  return buildDeal(lib, entry, turn.setup, rng);
 }

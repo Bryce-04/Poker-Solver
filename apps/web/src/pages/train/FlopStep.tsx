@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PlayingCard } from "../../components/PlayingCard/PlayingCard";
 import { actionText, formatBb, gradeAction, type DrillAction, type Grade } from "../../lib/drill";
-import type { FlopDeal } from "../../lib/flopLibrary";
+import type { FlopDeal, FollowUp } from "../../lib/flopLibrary";
 import { CoachPanel } from "./CoachPanel";
 import "../TrainPage.css";
 import "./PracticeTable.css";
@@ -11,6 +11,8 @@ const VERDICT_TITLE: Record<Grade["verdict"], string> = {
   good: "A play the solver mixes in.",
   miss: "Not quite.",
 };
+
+const STREETS = ["flop", "turn", "river"] as const;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -22,20 +24,29 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function FlopStep({
   deal,
   onGraded,
+  followUp,
+  onContinue,
   onNext,
 }: {
   deal: FlopDeal;
   /** Called once, with the grade, when an answer is chosen. */
   onGraded: (grade: Grade, spotId: string) => void;
+  /** What the opponent does in answer, and whether the hand goes on to the next street. */
+  followUp: (action: DrillAction) => FollowUp;
+  /** Goes on to the next street, already dealt. */
+  onContinue: (turn: FlopDeal) => void;
   onNext: () => void;
 }) {
   const { spot } = deal;
+  const street = STREETS[spot.board.length - 3];
   const [picked, setPicked] = useState<DrillAction | null>(null);
+  const [follow, setFollow] = useState<FollowUp | null>(null);
   const grade = picked ? gradeAction(spot, picked) : null;
 
   function choose(action: DrillAction) {
     if (picked) return;
     setPicked(action);
+    setFollow(followUp(action));
     onGraded(gradeAction(spot, action), spot.id);
   }
 
@@ -44,18 +55,18 @@ export function FlopStep({
     .sort((a, b) => b.share - a.share);
   const label = (a: DrillAction) => actionText(spot, a, "bb");
   const position = deal.heroIsOop ? "out of position" : "in position";
-  const prompt = `You're the ${spot.heroPosition}, ${position}, on the flop. The pot is ${formatBb(spot.potBb)}bb with ${formatBb(
-    spot.stackBb,
-  )}bb behind.${deal.botLine ? ` ${deal.botLine}` : " You act first."} What do you do?`;
+  const prompt = `${deal.story ? `${deal.story} ` : ""}You're the ${spot.heroPosition}, ${position}, on the ${street}. The pot is ${formatBb(
+    spot.potBb,
+  )}bb with ${formatBb(spot.stackBb)}bb behind.${deal.botLine ? ` ${deal.botLine}` : " You act first."} What do you do?`;
   const mixText = mix
     .filter((m) => m.share >= 0.01)
     .map((m) => `${label(m.action)} ${pct(m.share)}`)
     .join(", ");
 
   return (
-    <section className="practice__spot" aria-label="Your flop decision">
+    <section className="practice__spot" aria-label={`Your ${street} decision`}>
       <p className="train__text practice__prompt">{prompt}</p>
-      <div className="pt-board" aria-label="The flop">
+      <div className="pt-board" aria-label={`The ${street}`}>
         {spot.board.map((c) => (
           <PlayingCard key={c} card={c} size="lg" />
         ))}
@@ -95,13 +106,13 @@ export function FlopStep({
           </ul>
           <p className="train__hint">
             Solved for the {deal.setup.matchup.toUpperCase().replace("-", " vs ")} single-raised pot at 100bb, from the app's approximate
-            ranges. The percentages are the solver's; it often mixes, so more than one play can be right.
+            ranges{street === "flop" ? "" : ", with each player's range narrowed by how they played the earlier street"}. The percentages are the solver's; it often mixes, so more than one play can be right.
           </p>
 
           <CoachPanel
             key={spot.id}
             context={{
-              lesson_title: "Practice table (flop)",
+              lesson_title: `Practice table (${street})`,
               prompt,
               board: spot.board,
               hand: [...spot.hand],
@@ -111,10 +122,23 @@ export function FlopStep({
             }}
           />
 
+          {follow && <p className="train__text practice__summary">{follow.text}</p>}
+
           <div className="train__actions">
-            <button type="button" className="train__primary" onClick={onNext} autoFocus>
-              Next hand
-            </button>
+            {follow?.kind === "next" ? (
+              <>
+                <button type="button" className="train__primary" onClick={() => onContinue(follow.turn)} autoFocus>
+                  Continue: the next card
+                </button>
+                <button type="button" className="train__chip" onClick={onNext}>
+                  Skip to the next hand
+                </button>
+              </>
+            ) : (
+              <button type="button" className="train__primary" onClick={onNext} autoFocus>
+                Next hand
+              </button>
+            )}
           </div>
         </div>
       )}
