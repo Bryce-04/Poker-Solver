@@ -938,15 +938,46 @@ function toRatings(raw: unknown): Ratings | null {
   return flat ? { drill: flat, ranked: emptyRating("ranked") } : null;
 }
 
+/**
+ * How long the rating and ranked calls wait for the server before giving up and reporting "no connection". Long enough for
+ * a cold server (Render's free tier can take 30 to 50 seconds to wake up), short enough that a screen never waits forever
+ * on a server that never answers (a wrong or changed network address, a dropped connection that doesn't fail). Capacitor's
+ * web build ignores the request options' own timeouts, so this is a timer of our own; the native build also gets them.
+ */
+export const RANK_TIMEOUT_MS = 45_000;
+
+/** Rejects if `promise` hasn't settled within `ms`, and never leaves its timer running. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function rankRequest(path: string, method: "GET" | "POST", data?: unknown): Promise<RankResult> {
   let res: { status: number; data: unknown };
   try {
-    res = await CapacitorHttp.request({
-      url: `${API_BASE_URL}${path}`,
-      method,
-      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-      ...(data === undefined ? {} : { data }),
-    });
+    const headers = { "Content-Type": "application/json", ...(await authHeaders()) };
+    res = await withTimeout(
+      CapacitorHttp.request({
+        url: `${API_BASE_URL}${path}`,
+        method,
+        headers,
+        connectTimeout: 15_000,
+        readTimeout: RANK_TIMEOUT_MS,
+        ...(data === undefined ? {} : { data }),
+      }),
+      RANK_TIMEOUT_MS,
+    );
   } catch {
     return { kind: "network-error" };
   }
@@ -1113,12 +1144,18 @@ async function rankedRequest<T>(
 ): Promise<RankedResult<T>> {
   let res: { status: number; data: unknown };
   try {
-    res = await CapacitorHttp.request({
-      url: `${API_BASE_URL}${path}`,
-      method,
-      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-      ...(data === undefined ? {} : { data }),
-    });
+    const headers = { "Content-Type": "application/json", ...(await authHeaders()) };
+    res = await withTimeout(
+      CapacitorHttp.request({
+        url: `${API_BASE_URL}${path}`,
+        method,
+        headers,
+        connectTimeout: 15_000,
+        readTimeout: RANK_TIMEOUT_MS,
+        ...(data === undefined ? {} : { data }),
+      }),
+      RANK_TIMEOUT_MS,
+    );
   } catch {
     return { kind: "network-error" };
   }

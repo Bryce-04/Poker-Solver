@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchRank, postDecisions } from "./api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RANK_TIMEOUT_MS, fetchRank, postDecisions } from "./api";
 import { getAccessToken } from "./auth";
 import type { RankDecision } from "./rank";
 
@@ -116,5 +116,46 @@ describe("fetchRank", () => {
     expect(requestMock.mock.calls[0][0]).toMatchObject({ method: "GET" });
     expect(requestMock.mock.calls[0][0].url).toMatch(/\/rank$/);
     expect(res.kind).toBe("ok");
+  });
+});
+
+describe("a server that never answers", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is reported as no connection after the time limit, instead of waiting forever", async () => {
+    vi.useFakeTimers();
+    requestMock.mockReturnValue(new Promise(() => {})); // the server (or a wrong address) never replies
+    const pending = fetchRank();
+    await vi.advanceTimersByTimeAsync(RANK_TIMEOUT_MS - 1000);
+    let settled = false;
+    void pending.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false); // still waiting a second before the limit: a cold server gets its time
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await pending).toEqual({ kind: "network-error" });
+  });
+
+  it("gives postDecisions the same limit", async () => {
+    vi.useFakeTimers();
+    requestMock.mockReturnValue(new Promise(() => {}));
+    const pending = postDecisions([decision]);
+    await vi.advanceTimersByTimeAsync(RANK_TIMEOUT_MS + 100);
+    expect(await pending).toEqual({ kind: "network-error" });
+  });
+
+  it("leaves no timer running after a prompt answer", async () => {
+    vi.useFakeTimers();
+    requestMock.mockResolvedValue({ status: 200, data: { ...wire, tracks: { drill: wire, ranked: { ...wire, track: "ranked" } } } });
+    expect((await fetchRank()).kind).toBe("ok");
+    expect(vi.getTimerCount()).toBe(0);
+    requestMock.mockRejectedValue(new Error("offline"));
+    expect((await fetchRank()).kind).toBe("network-error");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("also asks the native layer for its own timeouts", async () => {
+    requestMock.mockResolvedValue({ status: 401, data: {} });
+    await fetchRank();
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ connectTimeout: 15_000, readTimeout: RANK_TIMEOUT_MS });
   });
 });

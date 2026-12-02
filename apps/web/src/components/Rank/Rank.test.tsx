@@ -1,10 +1,10 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RankSnapshot, Ratings, Track } from "../../lib/rank";
 import type { RankState } from "../../lib/useRank";
 import { RankBadge } from "./RankBadge";
-import { RankCard, RankChip } from "./RankCard";
+import { RankCard, RankChip, SLOW_LOADING_MS } from "./RankCard";
 import { RankChange } from "./RankChange";
 
 vi.mock("../../lib/useRank", () => ({ useRank: vi.fn() }));
@@ -134,6 +134,32 @@ describe("RankCard: two ratings", () => {
     rank();
     inRouter(<RankCard />);
     expect(screen.getByText(/ranked is graded by the server.*practice isn't rated/i)).toBeInTheDocument();
+  });
+});
+
+describe("RankCard while loading", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("says it is loading, not just shows grey bars", () => {
+    rank({ loading: true });
+    inRouter(<RankCard />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your ratings…");
+  });
+
+  it("admits it is taking a while after a few seconds, and says the server may be waking up", () => {
+    vi.useFakeTimers();
+    rank({ loading: true });
+    inRouter(<RankCard />);
+    act(() => void vi.advanceTimersByTime(SLOW_LOADING_MS - 500));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your ratings…");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status")).toHaveTextContent(/still loading.*waking up/i);
+  });
+
+  it("stops saying it once the ratings arrive", () => {
+    rank({ loading: false });
+    inRouter(<RankCard />);
+    expect(screen.queryByText(/loading your ratings|still loading/i)).not.toBeInTheDocument();
   });
 });
 
