@@ -6,6 +6,28 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-01 — Flop library: every hand on 24 flops, three matchups
+
+Status: **proposed** (step 1 of adding postflop to Train and Rank; data only, nothing reads it yet).
+
+**Why.** The Drill deck is 72 spots (six dealt hands per board, one matchup), so the rank partly measures knowing
+the deck, and the practice table cannot continue a hand past the flop (a live solve takes 13 to 52 s on Render).
+
+**What.** `apps/api/scripts/make_flop_library.py` solves 24 flops (the Drill's 12 plus 12 more) for BB vs BTN, BB vs
+CO and SB vs BB (single-raised, 100bb; SB opens so the pot is 5.0 with no dead money, and the SB acts first) and
+stores the solver's mix for EVERY live combo of both players at the first flop decisions: the out-of-position
+player's root, the in-position player after a check, and in position facing each bet size. That is enough to deal any
+hand onto a solved flop and to draw a bot's first action from its own strategy for its actual cards. One file per
+matchup in `apps/web/src/data/flop-library/` (0.75 to 1.3 MB each, about 160 KB gzipped for BTN; whole percents, since
+grading only looks at 10% and 40%); load lazily, never in the main bundle. All 72 solves reach the 0.5%-of-pot
+target. Tests: `apps/api/tests/test_flop_library_data.py` (shape, distributions, every bet has a facing node, and one
+board re-solved against what is shipped).
+
+**Not yet.** Reading it from the web app, continuing the practice table past the flop, counting it toward rank, turn
+and river, and a 3-bet pot (that needs range choices from the team).
+
+---
+
 ## 2026-12-01 — Practice table: only close calls
 
 Status: **proposed**.

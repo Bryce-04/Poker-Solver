@@ -695,6 +695,7 @@ cd services/solver && python -m poker_solver.kuhn_spike      # Stage 1 toy CFR s
 cd apps/api && python scripts/make_drill_deck.py             # regenerate the Poker Drill deck (~1 min)
 cd apps/api && python scripts/make_open_ranges.py            # regenerate the Train tab's opening-range data
 cd apps/api && python scripts/make_preflop_pairs.py          # regenerate the practice table's preflop data
+cd apps/api && python scripts/make_flop_library.py              # regenerate the flop library (every hand, 24 flops, 3 matchups; ~3 min)
 pytest services/solver                                       # from repo root, or `pytest` from within services/solver
 pytest services/solver/tests/test_range_cfr.py                # the live solver's theory + regression tests
 pytest services/solver/tests/test_range_cfr_matches_reference.py  # the trainer vs its frozen pre-speed-up copy

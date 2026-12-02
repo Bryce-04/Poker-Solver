@@ -1,0 +1,151 @@
+"""Builds the flop library: a pre-solved strategy for EVERY hand on many flops, for several matchups.
+
+Run from apps/api with the project venv active (all matchups take a while; start with --boards 2):
+
+    python scripts/make_flop_library.py                       # every matchup, every board
+    python scripts/make_flop_library.py --matchup co-bb --boards 2
+
+Where the Drill deck (make_drill_deck.py) keeps six dealt hands per board, this keeps the solver's mix for every
+live combo of both players at the decisions a learner meets first on the flop:
+
+  root         the out-of-position player acts first (check, or one of the bet sizes)
+  check        the in-position player after a check
+  bet_*        the in-position player facing each bet size at the root
+
+That is enough to deal ANY hand onto a solved flop (the practice table continues a hand it dealt, the bot's
+first-flop action is drawn from its own strategy for its actual cards) and to ask many more distinct
+questions than the Drill's 72. One file per matchup is written to apps/web/src/data/flop-library/, with
+probabilities as whole percents (the grading only looks at 10% and 40%). Deterministic: the same code gives
+the same library. Ranges are the repo's approximate reference charts (preflop_ranges.py), single-raised pots
+at 100bb.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from poker_solver.cards import parse_card
+from poker_solver.combos import combo_key
+from poker_solver.range_cfr import RangeCfrTrainer, RangeSpotConfig
+from poker_solver_schema import Position
+
+from app.preflop_ranges import defend_range, open_range
+
+STACK_BB = 97.5
+TARGET_EXPLOITABILITY_PCT = 0.5
+MAX_ITERATIONS = 250
+
+# The Drill's twelve, then twelve more: dry and wet, paired, monotone, low connected, broadway, ace and king high.
+BOARDS = [
+    "Ks 7h 2d", "Ah 8c 3s", "Qd Jh 4c", "9s 8s 6d", "Td 5h 5c", "Kh Qh 3h",
+    "7c 6d 2s", "Ac Kd 9h", "Jc 9d 4d", "Qs 5c 2c", "8h 7d 3c", "Th 9h 5s",
+    "As Qs 7d", "Kc Jd 5h", "Qh 9c 2d", "Jh Ts 8s", "9d 9c 4h", "6s 5s 4h",
+    "Ad 5d 2c", "Kd 8d 4s", "Th 7h 3d", "Qc Tc 6h", "8s 4c 4d", "Jd 6c 3h",
+]
+
+
+@dataclass(frozen=True)
+class Matchup:
+    id: str
+    name: str
+    oop: Position  # acts first on the flop
+    ip: Position
+    pot_bb: float
+
+
+# BB defends against an open from the CO or BTN and the SB's 0.5bb is dead money (pot 5.5). Against an SB open
+# there is no dead money (pot 5.0), and the SB is the one who acts first on the flop.
+MATCHUPS = [
+    Matchup("btn-bb", "BB vs BTN, single-raised pot", Position.BB, Position.BTN, 5.5),
+    Matchup("co-bb", "BB vs CO, single-raised pot", Position.BB, Position.CO, 5.5),
+    Matchup("sb-bb", "SB vs BB, single-raised pot", Position.SB, Position.BB, 5.0),
+]
+
+
+def ranges(m: Matchup) -> tuple[dict, dict]:
+    """(out of position, in position). Whoever opened has the open range; the other defends against that opener."""
+    opener = m.ip if m.ip != Position.BB else m.oop
+    defender = m.oop if m.ip != Position.BB else m.ip
+    opened, defended = open_range(opener), defend_range(opener, defender)
+    return (defended, opened) if opener == m.ip else (opened, defended)
+
+
+def rows(trainer: RangeCfrTrainer, history: tuple[str, ...], player: int) -> dict:
+    actions, strategy = trainer.average_strategy(history)
+    return {
+        "player": player,
+        "actions": list(actions),
+        "p": np.rint(np.asarray(strategy) * 100).astype(int).tolist(),
+    }
+
+
+def solve_board(m: Matchup, board_text: str) -> dict:
+    board = tuple(parse_card(c) for c in board_text.split())
+    oop_range, ip_range = ranges(m)
+    trainer = RangeCfrTrainer(
+        RangeSpotConfig(board=board, pot_bb=m.pot_bb, effective_stack_bb=STACK_BB, range0=oop_range, range1=ip_range)
+    )
+    exploitability = trainer.train_until(TARGET_EXPLOITABILITY_PCT, MAX_ITERATIONS)
+    root_actions, _ = trainer.average_strategy(())
+    nodes = {"root": rows(trainer, (), 0), "check": rows(trainer, ("check",), 1)}
+    for action in root_actions:
+        if action.startswith("bet_") or action == "all_in":
+            nodes[action] = rows(trainer, (action,), 1)
+    return {
+        "board": board_text.split(),
+        "exploitabilityPct": round(float(exploitability), 3),
+        "oop": [combo_key(c) for c in trainer.combos[0]],
+        "ip": [combo_key(c) for c in trainer.combos[1]],
+        "nodes": nodes,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--matchup", choices=[m.id for m in MATCHUPS], help="only this one (default: all)")
+    ap.add_argument("--boards", type=int, default=len(BOARDS), help="only the first N boards")
+    args = ap.parse_args()
+
+    out_dir = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "flop-library"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for m in MATCHUPS:
+        if args.matchup and m.id != args.matchup:
+            continue
+        started = time.perf_counter()
+        boards = []
+        for text in BOARDS[: args.boards]:
+            t0 = time.perf_counter()
+            boards.append(solve_board(m, text))
+            print(
+                f"{m.id} {text}: exploitability {boards[-1]['exploitabilityPct']:.2f}% of pot, "
+                f"{time.perf_counter() - t0:.1f}s",
+                flush=True,
+            )
+        library = {
+            "id": m.id,
+            "name": m.name,
+            "oop": m.oop.value,
+            "ip": m.ip.value,
+            "potBb": m.pot_bb,
+            "stackBb": STACK_BB,
+            "worstExploitabilityPct": max(b["exploitabilityPct"] for b in boards),
+            "boards": boards,
+        }
+        path = out_dir / f"{m.id}.json"
+        path.write_text(json.dumps(library, separators=(",", ":")) + "\n")
+        print(
+            f"wrote {path.name}: {len(boards)} boards, {path.stat().st_size / 1e6:.2f} MB, "
+            f"{time.perf_counter() - started:.0f}s",
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    sys.exit(main())
