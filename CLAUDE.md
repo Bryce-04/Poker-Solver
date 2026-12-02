@@ -177,7 +177,7 @@ a rule against real players: every generated lesson says so. "Up next" is rule-b
 practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, only close calls (a neighbouring hand on the grid gets a different answer; `isCloseCall`), the bots
 play the reference charts and every decision is graded against them (data in
 `apps/web/src/data/preflop-pairs.json`, regenerate with `python apps/api/scripts/make_preflop_pairs.py`;
-a test fails if it drifts). Not a solver; see `docs/decisions.md`, which also lists what's planned next
+a test fails if it drifts). Not a solver for the preflop part; a single-raised pot that reaches a flop continues on a solved flop from the flop library (`lib/flopLibrary.ts`, `pages/train/FlopStep.tsx`, graded by the Drill's rule and counted as a Drill decision; a **Flops** chip skips the preflop). See `docs/decisions.md`, which also lists what's planned next
 (generated lessons, postflop practice, ranked play, opponent types). Ranked play is now built on the
 `rank-mvp-design` branch; see the Rank paragraph below.
 

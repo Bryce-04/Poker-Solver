@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PracticeTable } from "./PracticeTable";
 import { TrainPage } from "../TrainPage";
-import { actionLabel, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
+import { actionLabel, applyAction, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
 import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../../lib/api";
 import { localRank, pendingCount } from "../../lib/decisionLog";
 import { useAuth } from "../../lib/auth";
@@ -233,5 +233,77 @@ describe("the rank", () => {
     fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
     expect(pendingCount("a@b.c")).toBe(1);
     expect(window.localStorage.getItem(GUEST_KEY)).toBeNull();
+  });
+});
+
+describe("the flop", () => {
+  const GUEST_KEY = "poker-solver.rank.v1";
+  const decisions = () => JSON.parse(window.localStorage.getItem(GUEST_KEY) as string).decisions;
+
+  /** A seed whose first "Defending" hand is a call that goes to a flop the library has solved. */
+  function seedThatReachesAFlop() {
+    for (let seed = 1; seed < 5000; seed++) {
+      const { deal, node } = dealHand(mulberry32(seed), "defend");
+      if (node.correct === "call" && applyAction(deal, node, "call").flop) return { seed, deal, node };
+    }
+    throw new Error("no seed reaches a flop");
+  }
+
+  it("after a preflop call it offers the flop, then deals a solved decision for the same two cards", async () => {
+    const user = userEvent.setup();
+    const { seed, deal, node } = seedThatReachesAFlop();
+    render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
+    await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
+    expect(screen.getByRole("button", { name: /skip to the next hand/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+    const board = await screen.findByLabelText(/^the flop$/i);
+    expect(within(board).getAllByRole("img")).toHaveLength(3);
+    const mine = within(screen.getByLabelText(/your hand/i)).getAllByRole("img");
+    expect(mine).toHaveLength(2);
+    // Your own two cards carry over from the preflop deal, exactly.
+    const SUIT = { s: "spades", h: "hearts", d: "diamonds", c: "clubs" } as Record<string, string>;
+    const named = (c: string) => `${c[0] === "T" ? "10" : c[0]} of ${SUIT[c[1]]}`;
+    expect(mine.map((c) => c.getAttribute("aria-label"))).toEqual(deal.hands[node.seat].map(named));
+  });
+
+  it("grading a flop decision records a Drill decision at full weight, with a spot id the server accepts", async () => {
+    mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
+    const user = userEvent.setup();
+    const { seed, node } = seedThatReachesAFlop();
+    render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
+    await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
+    await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+    await screen.findByLabelText(/^the flop$/i);
+    expect(pendingCount(null)).toBe(1); // the preflop answer only
+    await user.click(document.querySelector(".train__choice") as HTMLElement);
+    expect(screen.getByLabelText(/what the solver does with this hand/i)).toBeInTheDocument();
+    const [pre, flop] = decisions();
+    expect(pre.source).toBe("table");
+    expect(flop.source).toBe("drill");
+    expect([0, 0.5, 1]).toContain(flop.points);
+    expect(flop.spotId).toMatch(/^flop:[A-Za-z0-9_.:|/-]{1,59}$/);
+    expect(screen.getByLabelText(/session score/i)).toHaveTextContent(/of 2 right/);
+  });
+
+  it("the Flops mode skips the preflop and deals a solved flop decision straight away", async () => {
+    mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
+    const user = userEvent.setup();
+    renderTable("flop");
+    expect(screen.queryByLabelText(/the table/i)).not.toBeInTheDocument();
+    await screen.findByLabelText(/^the flop$/i);
+    expect(screen.getByText(/on the flop/i)).toBeInTheDocument();
+    await user.click(document.querySelector(".train__choice") as HTMLElement);
+    expect(decisions()).toHaveLength(1);
+    expect(decisions()[0]).toMatchObject({ source: "drill" });
+    await user.click(screen.getByRole("button", { name: /next hand/i }));
+    await screen.findByLabelText(/^the flop$/i); // another flop, not a preflop table
+    expect(screen.getByLabelText(/session score/i)).toHaveTextContent(/of 1 right/);
+  });
+
+  it("offers a Flops chip, and switching to it tells the page", async () => {
+    const user = userEvent.setup();
+    const { onFilter } = renderTable("all");
+    await user.click(screen.getByRole("button", { name: /^flops$/i }));
+    expect(onFilter).toHaveBeenCalledWith("flop");
   });
 });

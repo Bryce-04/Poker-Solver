@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlayingCard } from "../../components/PlayingCard/PlayingCard";
+import type { Grade } from "../../lib/drill";
+import { MATCHUP_IDS, dealFlop, loadLibrary, randomFlop, type FlopDeal, type FlopSetup } from "../../lib/flopLibrary";
 import {
   SEATS,
   actionLabel,
@@ -16,6 +18,7 @@ import {
 } from "../../lib/practiceTable";
 import { useRecordDecision } from "../../lib/useRecordDecision";
 import { CoachPanel } from "./CoachPanel";
+import { FlopStep } from "./FlopStep";
 import "../TrainPage.css";
 import "./PracticeTable.css";
 
@@ -23,6 +26,7 @@ const FILTERS: Array<{ id: PracticeFilter; label: string }> = [
   { id: "all", label: "Mixed" },
   { id: "open", label: "Opening" },
   { id: "defend", label: "Defending" },
+  { id: "flop", label: "Flops" },
 ];
 
 /** Where each seat sits, with you at the bottom and the action going clockwise. */
@@ -61,6 +65,11 @@ export function PracticeTable({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [picked, setPicked] = useState<Action | null>(null);
   const [score, setScore] = useState({ right: 0, total: 0 });
+  // The flop after a preflop call (or, in "Flops" mode, instead of the preflop): loaded from the flop library on demand.
+  const [flop, setFlop] = useState<{ status: "loading" } | { status: "ready"; deal: FlopDeal } | null>(
+    filter === "flop" ? { status: "loading" } : null,
+  );
+  const latest = useRef(0);
   const record = useRecordDecision();
 
   const { deal, node } = state;
@@ -77,9 +86,54 @@ export function PracticeTable({
   }
 
   function newHand(next: PracticeFilter = filter) {
-    setState(dealHand(rng, next));
+    latest.current++;
     setOutcome(null);
     setPicked(null);
+    if (next === "flop") {
+      void startRandomFlop();
+      return;
+    }
+    setFlop(null);
+    setState(dealHand(rng, next));
+  }
+
+  /** Shows a flop when the library has one for these hands, otherwise falls back to a fresh preflop hand. */
+  function showFlop(deal: FlopDeal | null, token: number, fallback: PracticeFilter) {
+    if (token !== latest.current) return; // the learner moved on while it loaded
+    if (deal) setFlop({ status: "ready", deal });
+    else {
+      setFlop(null);
+      setState(dealHand(rng, fallback === "flop" ? "all" : fallback));
+    }
+  }
+
+  function startFlop(setup: FlopSetup) {
+    const token = ++latest.current;
+    setFlop({ status: "loading" });
+    loadLibrary(setup.matchup)
+      .then((lib) => dealFlop(lib, setup, rng))
+      .catch(() => null)
+      .then((deal) => showFlop(deal, token, filter));
+  }
+
+  function startRandomFlop() {
+    const token = ++latest.current;
+    setFlop({ status: "loading" });
+    return loadLibrary(MATCHUP_IDS[Math.floor(rng() * MATCHUP_IDS.length)])
+      .then((lib) => randomFlop(lib, rng))
+      .catch(() => null)
+      .then((deal) => showFlop(deal, token, "all"));
+  }
+
+  useEffect(() => {
+    if (filter === "flop") void startRandomFlop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the screen opens in the Flops mode
+  }, []);
+
+  function flopGraded(grade: Grade, spotId: string) {
+    // Real solver output, graded by the Drill's rule, so it counts as a Drill decision (full weight, best / good / miss).
+    record("drill", `flop:${spotId}`, grade.points);
+    setScore((s) => ({ right: s.right + (grade.verdict === "best" ? 1 : 0), total: s.total + 1 }));
   }
 
   function keepGoing() {
@@ -122,6 +176,16 @@ export function PracticeTable({
         ))}
       </div>
 
+      {flop ? (
+        flop.status === "loading" ? (
+          <p className="train__text" role="status">
+            Dealing the flop…
+          </p>
+        ) : (
+          <FlopStep key={flop.deal.spot.id} deal={flop.deal} onGraded={flopGraded} onNext={() => newHand()} />
+        )
+      ) : (
+        <>
       <Felt hero={node.seat} table={shown} />
 
       <section className="practice__spot" aria-label="Your decision">
@@ -149,9 +213,12 @@ export function PracticeTable({
             picked={picked as Action}
             onNext={() => newHand()}
             onContinue={keepGoing}
+            onFlop={startFlop}
           />
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }
@@ -201,6 +268,7 @@ function Feedback({
   picked,
   onNext,
   onContinue,
+  onFlop,
 }: {
   node: HeroNode;
   cards: [string, string];
@@ -208,6 +276,7 @@ function Feedback({
   picked: Action;
   onNext: () => void;
   onContinue: () => void;
+  onFlop: (setup: FlopSetup) => void;
 }) {
   const bestLabel = actionLabel(node, outcome.best);
   // What the bots did in answer to you: the log lines after your action.
@@ -242,6 +311,15 @@ function Feedback({
           <button type="button" className="train__primary" onClick={onContinue} autoFocus>
             Continue: {nextLabel(outcome.next)}
           </button>
+        ) : outcome.flop ? (
+          <>
+            <button type="button" className="train__primary" onClick={() => onFlop(outcome.flop as FlopSetup)} autoFocus>
+              Continue: see the flop
+            </button>
+            <button type="button" className="train__chip" onClick={onNext}>
+              Skip to the next hand
+            </button>
+          </>
         ) : (
           <button type="button" className="train__primary" onClick={onNext} autoFocus>
             Next hand

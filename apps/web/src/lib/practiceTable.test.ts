@@ -205,6 +205,41 @@ describe("what happens after you act", () => {
   });
 });
 
+describe("which hands go to a flop", () => {
+  const call = (hero: Seat, hands: Partial<Record<Seat, string>>) => {
+    const d = deal(hero, hands);
+    return applyAction(d, startNode(d)!, "call");
+  };
+
+  it("a call against a button, cutoff or small-blind open goes to the library's flop, with both hands", () => {
+    for (const [opener, hero, matchup] of [["BTN", "BB", "btn-bb"], ["CO", "BB", "co-bb"], ["SB", "BB", "sb-bb"]] as const) {
+      const hands: Partial<Record<Seat, string>> = { [opener]: "AA", [hero]: "KQs" };
+      // Earlier seats must fold for this opener to be the first in: the junk hands do that.
+      const out = call(hero, hands);
+      expect(out.flop, `${opener} vs ${hero}`).toMatchObject({ matchup, heroSeat: hero, villainSeat: opener });
+      expect(out.flop!.heroCards).toEqual(cards("KQs"));
+      expect(out.flop!.villainCards).toEqual(cards("AA"));
+    }
+  });
+
+  it("opening and being called by the big blind goes to a flop too, with you as the opener", () => {
+    const hand = OPENS.BTN[0];
+    const bb = PAIRS["BTN>BB"].flat[0];
+    const d = deal("BTN", { BTN: hand, BB: bb, SB: JUNK });
+    const out = applyAction(d, startNode(d)!, "raise");
+    expect(out.flop).toMatchObject({ matchup: "btn-bb", heroSeat: "BTN", villainSeat: "BB" });
+    expect(out.flop!.villainCards).toEqual(cards(bb));
+  });
+
+  it("a pair the library has not solved, a 3-bet pot and a fold never reach a library flop", () => {
+    expect(call("BB", { UTG: "AA", BB: "KQs" }).flop).toBeNull(); // UTG vs BB is not solved
+    const d = deal("BB", { BTN: "AA", BB: PAIRS["BTN>BB"].threeBet[0] });
+    expect(applyAction(d, startNode(d)!, "raise").flop).toBeNull(); // 3-bet, however it ends
+    const f = deal("BB", { BTN: "AA", BB: "72o" });
+    expect(applyAction(f, startNode(f)!, "fold").flop).toBeNull();
+  });
+});
+
 describe("dealing", () => {
   it("is repeatable from a seed and always lands on a decision the charts can grade", () => {
     const a = dealHand(mulberry32(7));

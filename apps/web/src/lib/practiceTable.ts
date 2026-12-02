@@ -2,6 +2,7 @@ import opens from "../data/open-ranges.json";
 import pairData from "../data/preflop-pairs.json";
 import { RANKS } from "./hands";
 import { cardsFor, explainOpen, type OpenSeat } from "./openRanges";
+import { matchupFor, type FlopSetup } from "./flopLibrary";
 import { The, openPrompt, seatPhrase, the } from "./seats";
 
 // The 6-max practice table's engine: pure logic, no React. A hand is dealt, the
@@ -20,11 +21,11 @@ export const SEATS: readonly Seat[] = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 
 export type Action = "fold" | "call" | "raise";
 export type NodeKind = "open" | "vs-open" | "vs-3bet" | "vs-4bet";
-/** What kind of first decision to practice. */
-export type PracticeFilter = "all" | "open" | "defend";
+/** What to practice: a first preflop decision, or ("flop") a decision on a solved flop with no preflop. */
+export type PracticeFilter = "all" | "open" | "defend" | "flop";
 
 export function isPracticeFilter(value: string | null): value is PracticeFilter {
-  return value === "all" || value === "open" || value === "defend";
+  return value === "all" || value === "open" || value === "defend" || value === "flop";
 }
 
 export const OPEN_TO = 2.5;
@@ -110,6 +111,8 @@ export interface Outcome {
   next: HeroNode | null;
   /** One line on how the hand ended, when it did. */
   summary: string | null;
+  /** Who holds what when the hand goes to a flop the library has solved (a single-raised pot, heads-up), else null. */
+  flop: FlopSetup | null;
 }
 
 const bb = (n: number) => `${n}bb`;
@@ -312,6 +315,7 @@ const KIND_OF_FILTER: Record<PracticeFilter, NodeKind[]> = {
   all: ["open", "vs-open"],
   open: ["open"],
   defend: ["vs-open"],
+  flop: ["open", "vs-open"], // unused: the flop mode deals through lib/flopLibrary.ts, not a preflop hand
 };
 
 /**
@@ -371,6 +375,14 @@ export function dealHand(
 
 // --- acting -----------------------------------------------------------------------------------
 
+/** The flop for a single-raised pot the library has solved (3-bet and 4-bet pots are not), else null. */
+function flopSetup(deal: Deal, opener: Seat, defender: Seat, hero: Seat): FlopSetup | null {
+  const matchup = matchupFor(opener, defender);
+  if (!matchup) return null;
+  const villain = hero === opener ? defender : opener;
+  return { matchup, heroSeat: hero, villainSeat: villain, heroCards: deal.hands[hero], villainCards: deal.hands[villain] };
+}
+
 /**
  * Applies your action: grades it, lets the bots answer from the charts, and says
  * what comes next (another decision of yours, or the end of the hand).
@@ -381,8 +393,14 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
   const hero = node.seat;
   let table = node.table;
 
-  const end = (t: TableState, summary: string): Outcome => ({ ...base, table: t, next: null, summary });
-  const goOn = (t: TableState, next: HeroNode): Outcome => ({ ...base, table: t, next, summary: null });
+  const end = (t: TableState, summary: string, flop: FlopSetup | null = null): Outcome => ({
+    ...base,
+    table: t,
+    next: null,
+    summary,
+    flop,
+  });
+  const goOn = (t: TableState, next: HeroNode): Outcome => ({ ...base, table: t, next, summary: null, flop: null });
 
   if (action === "fold") {
     return end(withLog(table, `You fold ${node.hand}`, (n) => void (n.folded[hero] = true)), "You folded.");
@@ -399,7 +417,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
       }
       if (pair?.flat.includes(botHand)) {
         table = call(table, seat, OPEN_TO);
-        return end(table, `${The(seat)} called with ${botHand}, and you see a flop.`);
+        return end(table, `${The(seat)} called with ${botHand}, and you see a flop.`, flopSetup(deal, hero, seat, hero));
       }
       table = fold(table, seat);
     }
@@ -411,7 +429,7 @@ export function applyAction(deal: Deal, node: HeroNode, action: Action): Outcome
     if (action === "call") {
       table = call(table, hero, OPEN_TO, "You");
       // The others behind you fold; the hand goes to the flop with you and the opener.
-      return end(table, `You call. It's you against ${the(opener)}, and you see a flop.`);
+      return end(table, `You call. It's you against ${the(opener)}, and you see a flop.`, flopSetup(deal, opener, hero, hero));
     }
     table = raise(table, hero, THREE_BET_TO, "3-bet", "You");
     const pair = pairFor(opener, hero) as PairRanges;
