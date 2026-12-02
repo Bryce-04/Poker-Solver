@@ -77,14 +77,35 @@ class RankSnapshot(BaseModel):
     recent_form: list[float]
 
 
-def _snapshot(db: Session, user: UUID) -> RankSnapshot:
+def snapshot_for(db: Session, user: UUID, *, ranked_only: bool = False) -> RankSnapshot:
+    """The user's rank from every stored decision, or, with `ranked_only`, the Ranked rating: the same formula over
+    the decisions the server graded in ranked sets (docs/ranked-6max.md section 6)."""
     rows = db.execute(
         select(DecisionRow.id, DecisionRow.source, DecisionRow.spot_id, DecisionRow.points, DecisionRow.decided_at)
         .where(DecisionRow.user_id == user)
         .order_by(DecisionRow.decided_at, DecisionRow.id)
     ).all()
     decisions = [rank.Decision(r.source, r.spot_id, r.points, r.decided_at, str(r.id)) for r in rows]
-    return RankSnapshot(**rank.rank_snapshot(decisions))
+    snapshot = rank.ranked_snapshot(decisions) if ranked_only else rank.rank_snapshot(decisions)
+    return RankSnapshot(**snapshot)
+
+
+def prune_decisions(db: Session, user: UUID) -> None:
+    """Keeps an account's latest MAX_DECISIONS_PER_USER decisions (the rank needs only recent history). Used by both the
+    app's uploads and the decisions the server writes when it grades a ranked set."""
+    total = db.scalar(select(func.count()).select_from(DecisionRow).where(DecisionRow.user_id == user)) or 0
+    if total > MAX_DECISIONS_PER_USER:
+        oldest = db.execute(
+            select(DecisionRow.id)
+            .where(DecisionRow.user_id == user)
+            .order_by(DecisionRow.decided_at, DecisionRow.id)
+            .limit(total - MAX_DECISIONS_PER_USER)
+        ).scalars().all()
+        db.execute(delete(DecisionRow).where(DecisionRow.user_id == user, DecisionRow.id.in_(oldest)))
+
+
+def _snapshot(db: Session, user: UUID) -> RankSnapshot:
+    return snapshot_for(db, user)
 
 
 @router.get("")
@@ -120,14 +141,6 @@ def record_decisions(
     # ON CONFLICT DO NOTHING: a retry, or two uploads racing, cannot double count or fail.
     db.execute(insert(DecisionRow).values(rows).on_conflict_do_nothing(index_elements=["user_id", "id"]))
 
-    total = db.scalar(select(func.count()).select_from(DecisionRow).where(DecisionRow.user_id == user)) or 0
-    if total > MAX_DECISIONS_PER_USER:
-        oldest = db.execute(
-            select(DecisionRow.id)
-            .where(DecisionRow.user_id == user)
-            .order_by(DecisionRow.decided_at, DecisionRow.id)
-            .limit(total - MAX_DECISIONS_PER_USER)
-        ).scalars().all()
-        db.execute(delete(DecisionRow).where(DecisionRow.user_id == user, DecisionRow.id.in_(oldest)))
+    prune_decisions(db, user)
     db.commit()
     return _snapshot(db, user)
