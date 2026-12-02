@@ -54,9 +54,29 @@ const MATCHUP_OF: Record<string, string> = {
   "BTN>SB": "btn-sb",
 };
 
-export const matchupFor = (opener: Seat, defender: Seat): string | null => MATCHUP_OF[`${opener}>${defender}`] ?? null;
+/** The ids of the 3-bet pots: the same nine pairs, after the defender 3-bet and the opener called. */
+const THREE_BET_OF: Record<string, string> = Object.fromEntries(Object.entries(MATCHUP_OF).map(([pair, id]) => [pair, `${id}-3b`]));
 
-export const MATCHUP_IDS: readonly string[] = Object.values(MATCHUP_OF);
+/** The library for a pot between these two players: single-raised, or (`threeBet`) after a 3-bet and a call; null if none. */
+export const matchupFor = (opener: Seat, defender: Seat, threeBet = false): string | null =>
+  (threeBet ? THREE_BET_OF : MATCHUP_OF)[`${opener}>${defender}`] ?? null;
+
+export const SINGLE_RAISED_IDS: readonly string[] = Object.values(MATCHUP_OF);
+export const THREE_BET_IDS: readonly string[] = Object.values(THREE_BET_OF);
+export const MATCHUP_IDS: readonly string[] = [...SINGLE_RAISED_IDS, ...THREE_BET_IDS];
+
+/** A matchup for the Flops mode: single-raised pots most of the time (they are the common ones), 3-bet pots one time in four. */
+export function pickMatchupId(rng: Rng): string {
+  const ids = rng() < 0.75 ? SINGLE_RAISED_IDS : THREE_BET_IDS;
+  return ids[Math.floor(rng() * ids.length)];
+}
+
+/** "BTN vs BB single-raised pot" or "BTN vs BB 3-bet pot", for a library id such as "btn-bb" or "btn-bb-3b". */
+export function describeMatchup(id: string): string {
+  const threeBet = id.endsWith("-3b");
+  const [opener, defender] = id.replace(/-3b$/, "").toUpperCase().split("-");
+  return `${opener} vs ${defender} ${threeBet ? "3-bet" : "single-raised"} pot`;
+}
 
 const LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
   "btn-bb": () => import("../data/flop-library/btn-bb.json"),
@@ -68,6 +88,15 @@ const LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
   "co-btn": () => import("../data/flop-library/co-btn.json"),
   "co-sb": () => import("../data/flop-library/co-sb.json"),
   "btn-sb": () => import("../data/flop-library/btn-sb.json"),
+  "btn-bb-3b": () => import("../data/flop-library/btn-bb-3b.json"),
+  "co-bb-3b": () => import("../data/flop-library/co-bb-3b.json"),
+  "sb-bb-3b": () => import("../data/flop-library/sb-bb-3b.json"),
+  "utg-bb-3b": () => import("../data/flop-library/utg-bb-3b.json"),
+  "hj-bb-3b": () => import("../data/flop-library/hj-bb-3b.json"),
+  "hj-btn-3b": () => import("../data/flop-library/hj-btn-3b.json"),
+  "co-btn-3b": () => import("../data/flop-library/co-btn-3b.json"),
+  "co-sb-3b": () => import("../data/flop-library/co-sb-3b.json"),
+  "btn-sb-3b": () => import("../data/flop-library/btn-sb-3b.json"),
 };
 
 const loaded = new Map<string, Promise<FlopLibrary>>();
@@ -365,7 +394,7 @@ export function followUp(deal: FlopDeal, action: DrillAction, rng: Rng, next: Fl
     if (turn) return { kind: "next", line, text, turn };
     const why = hasNextLibrary(deal.setup.matchup, deal.spot.board.length)
       ? `there is no solved ${nextStreet} for these cards`
-      : `practice only deals the ${nextStreet} for BTN vs BB pots`;
+      : `practice only deals the ${nextStreet} for single-raised BTN vs BB pots`;
     return { kind: "end", text: `${text} The hand goes on, but ${why}, so it stops here.` };
   };
 

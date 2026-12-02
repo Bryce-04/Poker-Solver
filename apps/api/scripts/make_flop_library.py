@@ -36,7 +36,7 @@ from poker_solver.combos import combo_key
 from poker_solver.range_cfr import RangeCfrTrainer, RangeSpotConfig
 from poker_solver_schema import Position
 
-from app.preflop_ranges import defend_range, open_range
+from app.preflop_ranges import call_vs_3bet_range, defend_range, open_range, three_bet_range
 
 STACK_BB = 97.5
 TARGET_EXPLOITABILITY_PCT = 0.5
@@ -62,6 +62,10 @@ class Matchup:
     oop: Position  # acts first on the flop (whichever of the two sits earlier in the order after the button)
     ip: Position
     pot_bb: float
+    # A 3-bet pot: the defender 3-bet and the opener called (so the opener holds its call-a-3-bet range and the defender its
+    # 3-betting range, `THREE_BET_TO` is in from each side, and the stacks are shallower).
+    three_bet: bool = False
+    stack_bb: float = STACK_BB
 
 
 # The pot is the open (2.5bb) from both players plus the blinds that folded: the SB's 0.5bb when the BB defends against
@@ -81,10 +85,38 @@ MATCHUPS = [
 ]
 
 
+THREE_BET_TO = 9.0  # lib/practiceTable.ts's THREE_BET_TO: what the 3-bettor has in, and what the opener calls
+
+
+def three_bet_version(m: Matchup) -> Matchup:
+    """The same two players after a 3-bet and a call. Blinds that folded are dead money: the SB's 0.5bb and the BB's 1bb unless
+    that seat is one of the two."""
+    dead = (0.5 if Position.SB not in (m.opener, m.defender) else 0.0) + (1.0 if Position.BB not in (m.opener, m.defender) else 0.0)
+    return Matchup(
+        f"{m.id}-3b",
+        m.name.replace("single-raised pot", "3-bet pot"),
+        m.opener,
+        m.defender,
+        m.oop,
+        m.ip,
+        2 * THREE_BET_TO + dead,
+        three_bet=True,
+        stack_bb=100.0 - THREE_BET_TO,
+    )
+
+
 def ranges(m: Matchup) -> tuple[dict, dict]:
-    """(out of position, in position). The opener has the open range; the defender defends against that opener."""
-    opened, defended = open_range(m.opener), defend_range(m.opener, m.defender)
+    """(out of position, in position). Single-raised: the opener has the open range and the defender defends against that
+    opener. 3-bet pot: the opener has called a 3-bet and the defender has made one."""
+    if m.three_bet:
+        opened, defended = call_vs_3bet_range(m.opener, m.defender), three_bet_range(m.opener, m.defender)
+    else:
+        opened, defended = open_range(m.opener), defend_range(m.opener, m.defender)
     return (opened, defended) if m.oop == m.opener else (defended, opened)
+
+
+# ...and the same nine pairs after a 3-bet.
+MATCHUPS = MATCHUPS + [three_bet_version(m) for m in MATCHUPS]
 
 
 def rows(trainer: RangeCfrTrainer, history: tuple[str, ...], player: int) -> dict:
@@ -100,7 +132,7 @@ def solve_board(m: Matchup, board_text: str) -> dict:
     board = tuple(parse_card(c) for c in board_text.split())
     oop_range, ip_range = ranges(m)
     trainer = RangeCfrTrainer(
-        RangeSpotConfig(board=board, pot_bb=m.pot_bb, effective_stack_bb=STACK_BB, range0=oop_range, range1=ip_range)
+        RangeSpotConfig(board=board, pot_bb=m.pot_bb, effective_stack_bb=m.stack_bb, range0=oop_range, range1=ip_range)
     )
     exploitability = trainer.train_until(TARGET_EXPLOITABILITY_PCT, MAX_ITERATIONS)
     root_actions, _ = trainer.average_strategy(())
@@ -144,7 +176,7 @@ def main() -> None:
             "oop": m.oop.value,
             "ip": m.ip.value,
             "potBb": m.pot_bb,
-            "stackBb": STACK_BB,
+            "stackBb": m.stack_bb,
             "worstExploitabilityPct": max(b["exploitabilityPct"] for b in boards),
             "boards": boards,
         }
