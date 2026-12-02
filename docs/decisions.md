@@ -6,6 +6,38 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-01 — The turn: a library narrowed by the flop line, and the practice table follows a hand to it
+
+Status: **proposed** (step 3 of adding postflop to Train and Rank; the river is next).
+
+**The problem.** A turn's ranges are not the preflop ranges: each player's is narrowed by how they played the flop
+(a player who bet and was called has a different range from one who checked back). Solving the turn with the full
+preflop ranges would grade the wrong game.
+
+**What.** `apps/api/scripts/make_turn_library.py` solves each of the flop library's 24 flops for BTN vs BB, narrows both
+ranges with the solver's own `posterior_ranges` for each of three flop lines, deals one turn card per (flop, line)
+(seeded), and solves the turn with the narrowed ranges and the pot and stacks that line leaves. The lines are the ones
+where the flop library already holds what both players do: **checked through, a 25% bet called, a 75% bet called**. Same
+node layout as the flop library (the first player's root, the second player after a check, and facing each bet), for every
+live combo of the narrowed ranges. 72 solves, all at or under the 0.5%-of-pot target, 3.0 MB (460 KB gzipped), one
+lazy chunk fetched when a BTN vs BB flop is on screen. Measured before building: a turn solve takes 1 to 4 s (the flop
+takes 3 to 5 s), and the in-position range narrows from about 470 hands to 330 to 390.
+
+**In the app.** After you answer a flop decision, `followUp` (lib/flopLibrary.ts) draws the opponent's answer from
+its own strategy for its actual hand (you check: it checks or bets; you bet: it folds, calls or raises; you face a bet:
+you fold, call or raise). If the hand reaches the turn along one of the three lines, and a solved turn exists for these
+two cards (the turn card must not be one of theirs, and both hands must be live in the narrowed ranges), "Continue: the
+next card" is offered with the turn already dealt; otherwise the hand ends with a line saying why. About 78% of hands that
+reach a covered line get a turn. The turn is graded like the flop (Drill rule, a Drill decision at weight 1).
+
+**Limits.** BTN vs BB only (CO vs BB and SB vs BB end at the flop). Only the three lines; a raise, a larger bet, a check-raise
+or a bet after a check ends the hand with "practice stops here". One turn card per flop and line, so the same turn repeats
+on a long session. The ranges after a line are the solver's Bayesian update from the flop equilibrium (not backward
+induction): see `posterior_ranges`. Tests: `apps/api/tests/test_turn_library_data.py`, `lib/flopLibrary.test.ts`,
+`pages/train/PracticeTable.test.tsx` (plays a hand through to the turn).
+
+---
+
 ## 2026-12-01 — Practice table: continue to the flop, and a Flops mode
 
 Status: **proposed** (step 2 of adding postflop to Train and Rank; builds on the flop library entry below).

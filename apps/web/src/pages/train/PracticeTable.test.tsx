@@ -307,6 +307,39 @@ describe("the flop", () => {
     expect(screen.getByLabelText(/session score/i)).toHaveTextContent(/of 1 right/);
   });
 
+  it("a hand that checks through the flop goes on to a solved turn for the same two cards", async () => {
+    // Which hands check through depends on the bot's own strategy (drawn from the seed), so try seeds until one does.
+    const user = userEvent.setup();
+    let reached = false;
+    for (let seed = 1; seed < 400 && !reached; seed++) {
+      const { deal, node } = dealHand(mulberry32(seed), "defend");
+      if (node.correct !== "call" || !applyAction(deal, node, "call").flop) continue;
+      const { unmount } = render(<PracticeTable filter="defend" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
+      await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
+      await user.click(screen.getByRole("button", { name: /continue: see the flop/i }));
+      await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
+      const check = screen.queryByRole("button", { name: /^check$/i });
+      if (check && !screen.queryByText(/^the .+ bets/i)) {
+        await user.click(check);
+        const next = screen.queryByRole("button", { name: /continue: the next card/i });
+        if (next) {
+          const flopCards = within(screen.getByLabelText(/^the flop$/i)).getAllByRole("img").map((c) => c.getAttribute("aria-label"));
+          const hole = within(screen.getByLabelText(/your hand/i)).getAllByRole("img").map((c) => c.getAttribute("aria-label"));
+          await user.click(next);
+          const turn = await screen.findByLabelText(/^the turn$/i, undefined, FLOP_WAIT);
+          const cards = within(turn).getAllByRole("img").map((c) => c.getAttribute("aria-label"));
+          expect(cards).toHaveLength(4);
+          expect(cards.slice(0, 3)).toEqual(flopCards);
+          expect(within(screen.getByLabelText(/your hand/i)).getAllByRole("img").map((c) => c.getAttribute("aria-label"))).toEqual(hole);
+          expect(screen.getByText(/the flop was checked through/i)).toBeInTheDocument();
+          reached = true;
+        }
+      }
+      unmount();
+    }
+    expect(reached).toBe(true);
+  }, 60_000);
+
   it("offers a Flops chip, and switching to it tells the page", async () => {
     const user = userEvent.setup();
     const { onFilter } = renderTable("all");
