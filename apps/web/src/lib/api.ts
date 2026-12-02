@@ -1,7 +1,8 @@
 import { CapacitorHttp } from "@capacitor/core";
 import type { HandRange, Position, Spot } from "@poker-solver/schema";
 import { getAccessToken } from "./auth";
-import type { RankDecision, RankSnapshot, TierId } from "./rank";
+import type { NodeKind, Seat } from "./practiceTable";
+import { emptyRating, type RankDecision, type RankSnapshot, type Ratings, type TierId, type Track } from "./rank";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -882,7 +883,7 @@ export async function getCoachUsage(): Promise<CoachUsageResult> {
 // --- The rank (docs/rank-mvp.md): graded decisions go up, the account's rank comes back. ---
 
 export type RankResult =
-  | { kind: "ok"; snapshot: RankSnapshot }
+  | { kind: "ok"; ratings: Ratings }
   | { kind: "signed-out" }
   | { kind: "network-error" }
   | { kind: "error"; status: number };
@@ -891,13 +892,16 @@ const TIER_IDS: readonly string[] = ["bronze", "silver", "gold", "platinum", "di
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
 /** The server's snake_case snapshot as the app's camelCase one, or null if it isn't the shape we expect. */
-function toSnapshot(raw: unknown): RankSnapshot | null {
+function toSnapshot(raw: unknown, fallbackTrack?: Track): RankSnapshot | null {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== "object") return null;
   const placement = r.placement as { done?: unknown; needed?: unknown } | undefined;
   const next = r.next as { tier?: unknown; form_needed?: unknown } | null | undefined;
   const tier = r.tier;
+  // An older server sent no track (so it is assumed); one that names a track we don't know is refused, not guessed at.
+  const track = r.track === undefined ? fallbackTrack : r.track === "drill" || r.track === "ranked" ? r.track : undefined;
   if (
+    !track ||
     !isNum(r.counted) ||
     !placement ||
     !isNum(placement.done) ||
@@ -909,6 +913,7 @@ function toSnapshot(raw: unknown): RankSnapshot | null {
     return null;
   }
   return {
+    track,
     tier: tier as TierId | null,
     form: r.form as number | null,
     counted: r.counted,
@@ -919,6 +924,18 @@ function toSnapshot(raw: unknown): RankSnapshot | null {
         : null,
     recentForm: (r.recent_form as unknown[]).filter(isNum),
   };
+}
+
+/** Both ratings from the server's reply: the new shape has `tracks`; an older server sent one flat rank (the Drill's). */
+function toRatings(raw: unknown): Ratings | null {
+  const tracks = (raw as { tracks?: Record<string, unknown> } | null)?.tracks;
+  if (tracks && typeof tracks === "object") {
+    const drill = toSnapshot(tracks.drill, "drill");
+    const ranked = toSnapshot(tracks.ranked, "ranked");
+    return drill && ranked ? { drill, ranked } : null;
+  }
+  const flat = toSnapshot(raw, "drill");
+  return flat ? { drill: flat, ranked: emptyRating("ranked") } : null;
 }
 
 async function rankRequest(path: string, method: "GET" | "POST", data?: unknown): Promise<RankResult> {
@@ -934,22 +951,22 @@ async function rankRequest(path: string, method: "GET" | "POST", data?: unknown)
     return { kind: "network-error" };
   }
   if (res.status >= 200 && res.status < 300) {
-    const snapshot = toSnapshot(asJson(res.data));
-    return snapshot ? { kind: "ok", snapshot } : { kind: "error", status: res.status };
+    const ratings = toRatings(asJson(res.data));
+    return ratings ? { kind: "ok", ratings } : { kind: "error", status: res.status };
   }
   if (res.status === 401) return { kind: "signed-out" };
   return { kind: "error", status: res.status };
 }
 
-/** The signed-in user's rank, worked out by the server from every decision it holds. Never throws. */
+/** The signed-in user's two ratings (Drill and Ranked), worked out by the server from the decisions it holds. Never throws. */
 export function fetchRank(): Promise<RankResult> {
   return rankRequest("/rank", "GET");
 }
 
 const verdictOf = (points: number): "best" | "good" | "miss" => (points === 1 ? "best" : points === 0.5 ? "good" : "miss");
 
-/** Uploads graded decisions (at most 50 at a time; the server ignores any id it already has) and returns the
- * rank afterwards. Never throws. */
+/** Uploads graded decisions (at most 50 at a time; the server ignores any id it already has) and returns both
+ * ratings afterwards. Never throws. */
 export function postDecisions(decisions: readonly RankDecision[]): Promise<RankResult> {
   return rankRequest("/rank/decisions", "POST", {
     decisions: decisions.map((d) => ({
@@ -962,3 +979,179 @@ export function postDecisions(decisions: readonly RankDecision[]): Promise<RankR
     })),
   });
 }
+
+// --- Ranked sets (docs/ranked-6max.md): the server deals a set and grades it; the app only plays it. ---
+
+export interface RankedSpot {
+  kind: NodeKind;
+  hero: Seat;
+  opponent: Seat | null;
+  hand: string;
+}
+
+export interface RankedSet {
+  id: string;
+  spots: RankedSpot[];
+  clock: { perSpotMs: number; bankMs: number };
+  dealtAt: number;
+  expiresAt: number;
+}
+
+/** One answer to send back. `action` is null when the clock ran out. */
+export interface RankedAnswer {
+  spot: number;
+  action: string | null;
+  ms: number;
+}
+
+export interface RankedResultRow {
+  spot: number;
+  action: string | null;
+  correct: boolean;
+  best: string;
+}
+
+export interface RankedSubmit {
+  results: RankedResultRow[];
+  correct: number;
+  total: number;
+  rankedBefore: RankSnapshot;
+  rankedAfter: RankSnapshot;
+}
+
+export interface RankedRating {
+  ranked: RankSnapshot;
+  setsToday: number;
+  maxSetsPerDay: number;
+}
+
+export interface RankedSetSummary {
+  id: string;
+  dealtAt: number;
+  status: "active" | "submitted" | "expired";
+  correct: number | null;
+  total: number;
+}
+
+export type RankedResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "signed-out" }
+  | { kind: "network-error" }
+  /** `message` is the server's own words when it gave any; `activeSetId` is set when a set is already open (409). */
+  | { kind: "error"; status: number; message: string; activeSetId?: string };
+
+const SEATS_LIST: readonly string[] = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+const KINDS_LIST: readonly string[] = ["open", "vs-open", "vs-3bet", "vs-4bet"];
+
+function toSpot(raw: unknown): RankedSpot | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return null;
+  const { kind, hero, opponent, hand } = r;
+  if (typeof kind !== "string" || !KINDS_LIST.includes(kind)) return null;
+  if (typeof hero !== "string" || !SEATS_LIST.includes(hero)) return null;
+  if (!(opponent === null || (typeof opponent === "string" && SEATS_LIST.includes(opponent)))) return null;
+  if (typeof hand !== "string" || !/^[AKQJT98765432]{2}[so]?$/.test(hand)) return null;
+  return { kind: kind as NodeKind, hero: hero as Seat, opponent: opponent as Seat | null, hand };
+}
+
+function toRankedSet(raw: unknown): RankedSet | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || typeof r.id !== "string" || !Array.isArray(r.spots)) return null;
+  const spots = r.spots.map(toSpot);
+  const clock = r.clock as { per_spot_ms?: unknown; bank_ms?: unknown } | undefined;
+  if (spots.length === 0 || spots.some((s) => s === null) || !clock) return null;
+  if (!isNum(clock.per_spot_ms) || !isNum(clock.bank_ms) || !isNum(r.dealt_at) || !isNum(r.expires_at)) return null;
+  return {
+    id: r.id,
+    spots: spots as RankedSpot[],
+    clock: { perSpotMs: clock.per_spot_ms, bankMs: clock.bank_ms },
+    dealtAt: r.dealt_at,
+    expiresAt: r.expires_at,
+  };
+}
+
+function toRankedSubmit(raw: unknown): RankedSubmit | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || !Array.isArray(r.results) || !isNum(r.correct) || !isNum(r.total)) return null;
+  const results: RankedResultRow[] = [];
+  for (const row of r.results as Array<Record<string, unknown>>) {
+    if (!row || !isNum(row.spot) || typeof row.correct !== "boolean" || typeof row.best !== "string") return null;
+    if (!(row.action === null || typeof row.action === "string")) return null;
+    results.push({ spot: row.spot, action: row.action as string | null, correct: row.correct, best: row.best });
+  }
+  const rankedBefore = toSnapshot(r.ranked_before, "ranked");
+  const rankedAfter = toSnapshot(r.ranked_after, "ranked");
+  if (!rankedBefore || !rankedAfter) return null;
+  return { results, correct: r.correct, total: r.total, rankedBefore, rankedAfter };
+}
+
+function toRankedRating(raw: unknown): RankedRating | null {
+  const r = raw as Record<string, unknown> | null;
+  const ranked = r ? toSnapshot(r.ranked, "ranked") : null;
+  if (!r || !ranked || !isNum(r.sets_today) || !isNum(r.max_sets_per_day)) return null;
+  return { ranked, setsToday: r.sets_today, maxSetsPerDay: r.max_sets_per_day };
+}
+
+function toRankedSummaries(raw: unknown): RankedSetSummary[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: RankedSetSummary[] = [];
+  for (const r of raw as Array<Record<string, unknown>>) {
+    const status = r?.status;
+    if (!r || typeof r.id !== "string" || !isNum(r.dealt_at) || !isNum(r.total)) return null;
+    if (status !== "active" && status !== "submitted" && status !== "expired") return null;
+    if (!(r.correct === null || isNum(r.correct))) return null;
+    out.push({ id: r.id, dealtAt: r.dealt_at, status, correct: r.correct as number | null, total: r.total });
+  }
+  return out;
+}
+
+async function rankedRequest<T>(
+  path: string,
+  method: "GET" | "POST",
+  parse: (raw: unknown) => T | null,
+  data?: unknown,
+): Promise<RankedResult<T>> {
+  let res: { status: number; data: unknown };
+  try {
+    res = await CapacitorHttp.request({
+      url: `${API_BASE_URL}${path}`,
+      method,
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      ...(data === undefined ? {} : { data }),
+    });
+  } catch {
+    return { kind: "network-error" };
+  }
+  const body = asJson(res.data);
+  if (res.status >= 200 && res.status < 300) {
+    const value = parse(body);
+    return value === null ? { kind: "error", status: res.status, message: "The server sent something unexpected." } : { kind: "ok", value };
+  }
+  if (res.status === 401) return { kind: "signed-out" };
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return { kind: "error", status: res.status, message: detail };
+  const d = detail as { message?: unknown; active_set_id?: unknown } | undefined;
+  return {
+    kind: "error",
+    status: res.status,
+    message: typeof d?.message === "string" ? d.message : "Something went wrong.",
+    ...(typeof d?.active_set_id === "string" ? { activeSetId: d.active_set_id } : {}),
+  };
+}
+
+/** Deals a new ranked set. 409 carries `activeSetId` when one is already open; 429 means today's limit. Never throws. */
+export const dealRankedSet = (): Promise<RankedResult<RankedSet>> => rankedRequest("/ranked/sets", "POST", toRankedSet);
+
+/** An open set, to resume it (410 once it was submitted or expired). Never throws. */
+export const getRankedSet = (id: string): Promise<RankedResult<RankedSet>> =>
+  rankedRequest(`/ranked/sets/${encodeURIComponent(id)}`, "GET", toRankedSet);
+
+/** Sends the answers; the server grades them against what it dealt. Never throws. */
+export const submitRankedSet = (id: string, answers: readonly RankedAnswer[]): Promise<RankedResult<RankedSubmit>> =>
+  rankedRequest(`/ranked/sets/${encodeURIComponent(id)}/submit`, "POST", toRankedSubmit, { answers });
+
+/** The Ranked rating (server-graded decisions only) and how many sets were dealt today. Never throws. */
+export const fetchRankedRating = (): Promise<RankedResult<RankedRating>> => rankedRequest("/ranked/rating", "GET", toRankedRating);
+
+/** The latest sets, newest first. Never throws. */
+export const listRankedSets = (): Promise<RankedResult<RankedSetSummary[]>> => rankedRequest("/ranked/sets", "GET", toRankedSummaries);

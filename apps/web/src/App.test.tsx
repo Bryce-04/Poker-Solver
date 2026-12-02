@@ -40,10 +40,10 @@ describe('<App />', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Train' })).toBeInTheDocument()
   })
 
-  it('opens on Train, with your rank in front of you (docs/rank-mvp.md 5)', () => {
+  it('opens on Train, with your ratings in front of you (docs/rank-mvp.md 5)', () => {
     render(<App />)
     expect(window.location.pathname).toBe('/train')
-    expect(screen.getByRole('region', { name: /your rank/i })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /your ratings/i })).toBeInTheDocument()
   })
 
   it('has exactly the five nav destinations', () => {

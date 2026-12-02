@@ -71,9 +71,8 @@ export function PracticeTable({
   function choose(action: Action) {
     if (outcome) return;
     const result = applyAction(deal, node, action);
-    // The rank counts it too, at half weight (graded against the charts, not the solver). The table has no
-    // middle grade: right is a best (1 point), wrong a miss (0).
-    record("table", `${node.kind}:${node.seat}:${node.opponent ?? "-"}:${node.hand}`, result.correct ? 1 : 0);
+    // Practice hands are not rated: Practice is for learning, Ranked is the test (docs/ranked-6max.md). The postflop
+    // steps (FlopStep) still count toward the Drill rating, since they are graded against the solver.
     setPicked(action);
     setOutcome(result);
     setScore((s) => ({ right: s.right + (result.correct ? 1 : 0), total: s.total + 1 }));

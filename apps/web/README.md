@@ -114,6 +114,8 @@ src/
     LibraryPage.tsx            "/library" — picks LibraryWorkspace or LibraryPhone
     library/                  useLibrary (shared), LibraryWorkspace (desktop),
                               LibraryPhone (phone)
+    train/                    the Train tab's screens: PracticeTable, RankedTable (+ RankedReview),
+                              tableParts (the table picture and answer panel both share), FlopStep, CoachPanel
     DrillPage.tsx              "/drill" — the Poker Drill; full screen, rendered
                               outside the shell (see ## Poker Drill)
   components/
@@ -149,6 +151,8 @@ src/
     rank.ts, rankView.ts      the rank formula (mirrors apps/api/app/rank.py; shared fixtures in
                               data/rank.fixtures.json) and what the rank screens say
     decisionLog.ts            graded decisions on the device, uploaded in batches when signed in
+    rankedClock.ts, rankedHeld.ts  the ranked shot clock (pure arithmetic) and the answers held on the
+                              device while a set is played (docs/ranked-6max.md)
     useRank.ts                the rank to show, kept live; useRecordDecision.ts records one
     useReferenceChart.ts      fetch a chart, edit its range, save it (every chart page)
     rangesSpot.ts             Ranges' Pick logic, chart titles, debounced auto-load

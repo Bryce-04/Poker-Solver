@@ -6,7 +6,7 @@ import { TrainPage } from "../TrainPage";
 import { MATCHUP_IDS, dealFlop, loadLibrary } from "../../lib/flopLibrary";
 import { actionLabel, applyAction, dealHand, mulberry32, type PracticeFilter } from "../../lib/practiceTable";
 import { askCoach, fetchProgress, fetchRank, postDecisions, putProgress } from "../../lib/api";
-import { localRank, pendingCount } from "../../lib/decisionLog";
+import { localRatings, pendingCount } from "../../lib/decisionLog";
 import { useAuth } from "../../lib/auth";
 
 vi.mock("../../lib/api", () => ({
@@ -205,34 +205,29 @@ describe("from the Train tab", () => {
 
 describe("the rank", () => {
   const GUEST_KEY = "poker-solver.rank.v1";
+  const recorded = (key: string) => {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? [] : (JSON.parse(raw).decisions as unknown[]);
+  };
 
-  it("records every decision you make as a table decision: right is 1 point, wrong is 0", () => {
+  it("does not rate preflop practice hands: Practice is for learning, Ranked is the test", () => {
     mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
     renderTable("open");
+    fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
     expect(pendingCount(null)).toBe(0);
-    fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
-    const [d] = JSON.parse(window.localStorage.getItem(GUEST_KEY) as string).decisions;
-    expect(d.source).toBe("table");
-    expect([0, 1]).toContain(d.points); // the table has no middle grade
-    expect(d.spotId).toMatch(/^[A-Za-z0-9_.:|/-]{1,64}$/); // what the server accepts
-    expect(pendingCount(null)).toBe(1);
-    expect(localRank(null).counted).toBe(1);
+    expect(recorded(GUEST_KEY)).toEqual([]);
+    expect(localRatings(null).drill.counted).toBe(0);
+    expect(localRatings(null).ranked.counted).toBe(0);
   });
 
-  it("records nothing until you choose, and a second tap on the old button can't record again", () => {
-    mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
-    renderTable("open");
-    expect(window.localStorage.getItem(GUEST_KEY)).toBeNull();
-    const choice = document.querySelector(".train__choice") as HTMLElement;
-    fireEvent.click(choice);
-    fireEvent.click(choice); // the choices were replaced by feedback
-    expect(pendingCount(null)).toBe(1);
-  });
-
-  it("signed in, records to the account instead of the guest log", () => {
+  it("signed in, records nothing for the account either, however many hands you play", () => {
     renderTable("open"); // signed in as a@b.c
-    fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
-    expect(pendingCount("a@b.c")).toBe(1);
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(document.querySelector(".train__choice") as HTMLElement);
+      fireEvent.click(screen.getByRole("button", { name: /next hand|continue/i }));
+    }
+    expect(pendingCount("a@b.c")).toBe(0);
+    expect(recorded("poker-solver.rank.v1:a@b.c")).toEqual([]);
     expect(window.localStorage.getItem(GUEST_KEY)).toBeNull();
   });
 });
@@ -273,7 +268,7 @@ describe("the flop", () => {
     expect(mine.map((c) => c.getAttribute("aria-label"))).toEqual(deal.hands[node.seat].map(named));
   });
 
-  it("grading a flop decision records a Drill decision at full weight, with a spot id the server accepts", async () => {
+  it("grading a flop decision records a Drill decision at full weight (and the preflop answer before it nothing), with a spot id the server accepts", async () => {
     mockUseAuth.mockReturnValue({ status: "signed-out", email: null });
     const user = userEvent.setup();
     const { seed, node } = seedThatReachesAFlop();
@@ -281,11 +276,11 @@ describe("the flop", () => {
     await user.click(screen.getByRole("button", { name: actionLabel(node, "call") }));
     await user.click(await screen.findByRole("button", { name: /continue: see the flop/i }, FLOP_WAIT));
     await screen.findByLabelText(/^the flop$/i, undefined, FLOP_WAIT);
-    expect(pendingCount(null)).toBe(1); // the preflop answer only
+    expect(pendingCount(null)).toBe(0); // the preflop answer is not rated
     await user.click(document.querySelector(".train__choice") as HTMLElement);
     expect(screen.getByLabelText(/what the solver does with this hand/i)).toBeInTheDocument();
-    const [pre, flop] = decisions();
-    expect(pre.source).toBe("table");
+    expect(decisions()).toHaveLength(1); // only the flop answer, which is graded against the solver
+    const [flop] = decisions();
     expect(flop.source).toBe("drill");
     expect([0, 0.5, 1]).toContain(flop.points);
     expect(flop.spotId).toMatch(/^flop:[A-Za-z0-9_.:|/-]{1,59}$/);

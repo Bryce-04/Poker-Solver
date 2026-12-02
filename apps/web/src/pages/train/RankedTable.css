@@ -1,0 +1,280 @@
+/* The ranked table (docs/ranked-6max.md section 7). It reuses the practice screen's classes (train__*, practice__*,
+   pt-felt) and adds the shot clock, the rating line, the result and the review. Colors come from the app's tokens. */
+
+.rk {
+  padding-bottom: 2rem;
+}
+
+/* --- the shot clock ------------------------------------------------------ */
+
+.rk-clock {
+  /* Stays in view under the top bar while you scroll, so the time is never off screen. */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 0.4rem 0;
+  background: var(--bg);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "bar secs" "bank bank";
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.rk-clock__bar {
+  grid-area: bar;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.rk-clock__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.rk-clock__secs {
+  grid-area: secs;
+  min-width: 2.6rem;
+  text-align: right;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+.rk-clock__bank {
+  grid-area: bank;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+/* Spending the bank is shown three ways (the words, the bar color and the bold number), so it never depends on color. */
+.rk-clock[data-bank] .rk-clock__bar > span {
+  background: var(--warning);
+}
+.rk-clock[data-bank] .rk-clock__bank {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* --- the start screen ---------------------------------------------------- */
+
+.rk-rating {
+  min-height: 4.5rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.rk-rating__skeleton {
+  height: 3rem;
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+.rk-rating__row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.rk-rating__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.rk-rules {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+.rk-rules li + li {
+  margin-top: 0.3rem;
+}
+.rk-relaxed {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  margin: 0.25rem 0 0.5rem;
+  cursor: pointer;
+}
+.rk-relaxed input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+.rk-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rk-history li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.rk-history strong {
+  color: var(--text-strong);
+}
+
+/* --- the result ---------------------------------------------------------- */
+
+.rk-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+.rk-score__big {
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-strong);
+}
+.rk-score__of {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+}
+.rk-score__sub {
+  text-align: center;
+}
+.rk-rated {
+  margin-top: 0.5rem;
+}
+
+/* --- the review ---------------------------------------------------------- */
+
+.rk-review {
+  margin-top: 1.25rem;
+}
+.rk-review__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.rk-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.rk-item__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.rk-item__summary::-webkit-details-marker {
+  display: none;
+}
+.rk-item__num {
+  flex: none;
+  width: 1.6rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.rk-item__cards {
+  display: flex;
+  gap: 0.2rem;
+  flex: none;
+}
+.rk-item__what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rk-item__hand {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.rk-item__verdict {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+.rk-item__verdict[data-correct] {
+  color: var(--success-text);
+}
+.rk-item__body {
+  padding: 0 0.9rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+.rk-item:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rk-rating__skeleton {
+    animation: rk-shimmer 1.4s ease-in-out infinite;
+  }
+}
+@keyframes rk-shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+
+/* --- the play screen on a phone: everything you need, without scrolling or overlap ---- */
+
+/* The table is a picture and the clock is running, so it is small here, and the answers are one row pinned just above
+   the tab bar: you never scroll to find a button while time passes, and the bar never covers your cards. */
+.rk-play .pt-felt {
+  max-width: 230px;
+  margin-inline: auto;
+}
+.rk-play .practice__spot {
+  gap: 0.5rem;
+}
+.rk-play .practice__prompt {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.rk-play .train__hand {
+  margin: 0;
+}
+.rk-play .train__choices {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height, 0px) + var(--safe-bottom, 0px));
+  z-index: 5;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.5rem;
+  padding: 0.6rem 0 0.4rem;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.rk-play .train__choices li {
+  display: flex;
+}
+.rk-play .train__choice {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.5rem 0.3rem;
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+@media (max-width: 1023px) {
+  /* The phone top bar is 56px plus the status-bar inset. */
+  .rk-clock {
+    top: calc(56px + var(--safe-top, 0px));
+  }
+}

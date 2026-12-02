@@ -1,9 +1,10 @@
 {
- "_comment": "Shared by lib/rank.test.ts and apps/api/tests/test_rank.py; regenerate expectations with care (docs/rank-mvp.md). Points are 1, 0.5, 0.",
+ "_comment": "Shared by lib/rank.test.ts and apps/api/tests/test_rank.py; written by apps/api/scripts/make_rank_fixtures.py. Points are 1, 0.5, 0.",
  "cases": [
   {
    "name": "no decisions",
    "note": "nothing yet: unranked, 0 of 20",
+   "track": "drill",
    "decisions": [],
    "expected": {
     "tier": null,
@@ -18,6 +19,7 @@
   {
    "name": "19 perfect decisions is still placing",
    "note": "one short of placement",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -166,6 +168,7 @@
   {
    "name": "20 perfect decisions place at diamond",
    "note": "form 100, no tier above",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -322,7 +325,8 @@
   },
   {
    "name": "20 misses place at bronze",
-   "note": "form 0, next is silver at 50",
+   "note": "form 0, next is silver at 45",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -479,7 +483,8 @@
   },
   {
    "name": "half credit everywhere",
-   "note": "20 decisions at 0.5 is form 50, well inside silver (45 to 59)",
+   "note": "20 decisions at 0.5 is form 50: silver (45 to 59) on the Drill",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -637,6 +642,7 @@
   {
    "name": "a spot repeated all day counts once",
    "note": "30 answers to one spot on one day is one counted decision",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -862,6 +868,7 @@
   {
    "name": "the same spot on different days counts each day",
    "note": "20 days, one answer a day: all count",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -1017,165 +1024,9 @@
    }
   },
   {
-   "name": "the practice table counts for half",
-   "note": "10 drill misses and 10 table hits: (0 + 10*0.5)/(10 + 5) = 33.3",
-   "decisions": [
-    {
-     "id": "drill-0-0000",
-     "source": "drill",
-     "spotId": "s0",
-     "points": 0,
-     "at": 1759968000000
-    },
-    {
-     "id": "drill-0-0001",
-     "source": "drill",
-     "spotId": "s1",
-     "points": 0,
-     "at": 1759968001000
-    },
-    {
-     "id": "drill-0-0002",
-     "source": "drill",
-     "spotId": "s2",
-     "points": 0,
-     "at": 1759968002000
-    },
-    {
-     "id": "drill-0-0003",
-     "source": "drill",
-     "spotId": "s3",
-     "points": 0,
-     "at": 1759968003000
-    },
-    {
-     "id": "drill-0-0004",
-     "source": "drill",
-     "spotId": "s4",
-     "points": 0,
-     "at": 1759968004000
-    },
-    {
-     "id": "drill-0-0005",
-     "source": "drill",
-     "spotId": "s5",
-     "points": 0,
-     "at": 1759968005000
-    },
-    {
-     "id": "drill-0-0006",
-     "source": "drill",
-     "spotId": "s6",
-     "points": 0,
-     "at": 1759968006000
-    },
-    {
-     "id": "drill-0-0007",
-     "source": "drill",
-     "spotId": "s7",
-     "points": 0,
-     "at": 1759968007000
-    },
-    {
-     "id": "drill-0-0008",
-     "source": "drill",
-     "spotId": "s8",
-     "points": 0,
-     "at": 1759968008000
-    },
-    {
-     "id": "drill-0-0009",
-     "source": "drill",
-     "spotId": "s9",
-     "points": 0,
-     "at": 1759968009000
-    },
-    {
-     "id": "table-0-0010",
-     "source": "table",
-     "spotId": "s10",
-     "points": 1,
-     "at": 1759968010000
-    },
-    {
-     "id": "table-0-0011",
-     "source": "table",
-     "spotId": "s11",
-     "points": 1,
-     "at": 1759968011000
-    },
-    {
-     "id": "table-0-0012",
-     "source": "table",
-     "spotId": "s12",
-     "points": 1,
-     "at": 1759968012000
-    },
-    {
-     "id": "table-0-0013",
-     "source": "table",
-     "spotId": "s13",
-     "points": 1,
-     "at": 1759968013000
-    },
-    {
-     "id": "table-0-0014",
-     "source": "table",
-     "spotId": "s14",
-     "points": 1,
-     "at": 1759968014000
-    },
-    {
-     "id": "table-0-0015",
-     "source": "table",
-     "spotId": "s15",
-     "points": 1,
-     "at": 1759968015000
-    },
-    {
-     "id": "table-0-0016",
-     "source": "table",
-     "spotId": "s16",
-     "points": 1,
-     "at": 1759968016000
-    },
-    {
-     "id": "table-0-0017",
-     "source": "table",
-     "spotId": "s17",
-     "points": 1,
-     "at": 1759968017000
-    },
-    {
-     "id": "table-0-0018",
-     "source": "table",
-     "spotId": "s18",
-     "points": 1,
-     "at": 1759968018000
-    },
-    {
-     "id": "table-0-0019",
-     "source": "table",
-     "spotId": "s19",
-     "points": 1,
-     "at": 1759968019000
-    }
-   ],
-   "expected": {
-    "tier": "bronze",
-    "form": 33.3,
-    "counted": 20,
-    "placementDone": 20,
-    "nextTier": "silver",
-    "nextFormNeeded": 45.0,
-    "recentForm": [
-     33.3
-    ]
-   }
-  },
-  {
    "name": "only the last 50 count",
-   "note": "30 misses then 30 hits: the window holds 20 misses and 30 hits, form 60",
+   "note": "30 misses then 30 hits: the window holds 20 misses and 30 hits, form 60 (gold)",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -1631,7 +1482,8 @@
   },
   {
    "name": "input order does not matter",
-   "note": "the same 25 decisions, shuffled, give the same answer",
+   "note": "the same 25 decisions, reversed: 15 of 25 is form 64 (gold)",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0024",
@@ -1828,7 +1680,8 @@
   },
   {
    "name": "reaching a tier is immediate",
-   "note": "20 decisions at form 80 place at platinum",
+   "note": "20 decisions at form 80 place at platinum (75 and up)",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -1986,6 +1839,7 @@
   {
    "name": "a dip inside the buffer keeps the tier",
    "note": "16 of 22 is form 72.7: under platinum's 75 but within the 3-point buffer, so it stays platinum",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -2159,6 +2013,7 @@
   {
    "name": "a deep dip drops the tier",
    "note": "16 of 28 is form 57.1: more than 3 below platinum's 75, so it drops",
+   "track": "drill",
    "decisions": [
     {
      "id": "drill-0-0000",
@@ -2375,6 +2230,3416 @@
      59.3,
      57.1
     ]
+   }
+  },
+  {
+   "name": "the practice table's preflop hands count for nothing",
+   "note": "30 perfect table decisions: nothing counted on the Drill",
+   "track": "drill",
+   "decisions": [
+    {
+     "id": "table-0-0000",
+     "source": "table",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "table-0-0001",
+     "source": "table",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "table-0-0002",
+     "source": "table",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "table-0-0003",
+     "source": "table",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "table-0-0004",
+     "source": "table",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "table-0-0005",
+     "source": "table",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "table-0-0006",
+     "source": "table",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "table-0-0007",
+     "source": "table",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "table-0-0008",
+     "source": "table",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "table-0-0009",
+     "source": "table",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "table-0-0010",
+     "source": "table",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "table-0-0011",
+     "source": "table",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "table-0-0012",
+     "source": "table",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "table-0-0013",
+     "source": "table",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "table-0-0014",
+     "source": "table",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "table-0-0015",
+     "source": "table",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "table-0-0016",
+     "source": "table",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "table-0-0017",
+     "source": "table",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "table-0-0018",
+     "source": "table",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "table-0-0019",
+     "source": "table",
+     "spotId": "s19",
+     "points": 1,
+     "at": 1759968019000
+    },
+    {
+     "id": "table-0-0020",
+     "source": "table",
+     "spotId": "s20",
+     "points": 1,
+     "at": 1759968020000
+    },
+    {
+     "id": "table-0-0021",
+     "source": "table",
+     "spotId": "s21",
+     "points": 1,
+     "at": 1759968021000
+    },
+    {
+     "id": "table-0-0022",
+     "source": "table",
+     "spotId": "s22",
+     "points": 1,
+     "at": 1759968022000
+    },
+    {
+     "id": "table-0-0023",
+     "source": "table",
+     "spotId": "s23",
+     "points": 1,
+     "at": 1759968023000
+    },
+    {
+     "id": "table-0-0024",
+     "source": "table",
+     "spotId": "s24",
+     "points": 1,
+     "at": 1759968024000
+    },
+    {
+     "id": "table-0-0025",
+     "source": "table",
+     "spotId": "s25",
+     "points": 1,
+     "at": 1759968025000
+    },
+    {
+     "id": "table-0-0026",
+     "source": "table",
+     "spotId": "s26",
+     "points": 1,
+     "at": 1759968026000
+    },
+    {
+     "id": "table-0-0027",
+     "source": "table",
+     "spotId": "s27",
+     "points": 1,
+     "at": 1759968027000
+    },
+    {
+     "id": "table-0-0028",
+     "source": "table",
+     "spotId": "s28",
+     "points": 1,
+     "at": 1759968028000
+    },
+    {
+     "id": "table-0-0029",
+     "source": "table",
+     "spotId": "s29",
+     "points": 1,
+     "at": 1759968029000
+    }
+   ],
+   "expected": {
+    "tier": null,
+    "form": null,
+    "counted": 0,
+    "placementDone": 0,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": []
+   }
+  },
+  {
+   "name": "an old client's table decisions change nothing",
+   "note": "20 Drill hits and 30 table hits: only the 20 Drill hits count",
+   "track": "drill",
+   "decisions": [
+    {
+     "id": "drill-0-0000",
+     "source": "drill",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "drill-0-0001",
+     "source": "drill",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "drill-0-0002",
+     "source": "drill",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "drill-0-0003",
+     "source": "drill",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "drill-0-0004",
+     "source": "drill",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "drill-0-0005",
+     "source": "drill",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "drill-0-0006",
+     "source": "drill",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "drill-0-0007",
+     "source": "drill",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "drill-0-0008",
+     "source": "drill",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "drill-0-0009",
+     "source": "drill",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "drill-0-0010",
+     "source": "drill",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "drill-0-0011",
+     "source": "drill",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "drill-0-0012",
+     "source": "drill",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "drill-0-0013",
+     "source": "drill",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "drill-0-0014",
+     "source": "drill",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "drill-0-0015",
+     "source": "drill",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "drill-0-0016",
+     "source": "drill",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "drill-0-0017",
+     "source": "drill",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "drill-0-0018",
+     "source": "drill",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "drill-0-0019",
+     "source": "drill",
+     "spotId": "s19",
+     "points": 1,
+     "at": 1759968019000
+    },
+    {
+     "id": "table-0-0100",
+     "source": "table",
+     "spotId": "s100",
+     "points": 1,
+     "at": 1759968100000
+    },
+    {
+     "id": "table-0-0101",
+     "source": "table",
+     "spotId": "s101",
+     "points": 1,
+     "at": 1759968101000
+    },
+    {
+     "id": "table-0-0102",
+     "source": "table",
+     "spotId": "s102",
+     "points": 1,
+     "at": 1759968102000
+    },
+    {
+     "id": "table-0-0103",
+     "source": "table",
+     "spotId": "s103",
+     "points": 1,
+     "at": 1759968103000
+    },
+    {
+     "id": "table-0-0104",
+     "source": "table",
+     "spotId": "s104",
+     "points": 1,
+     "at": 1759968104000
+    },
+    {
+     "id": "table-0-0105",
+     "source": "table",
+     "spotId": "s105",
+     "points": 1,
+     "at": 1759968105000
+    },
+    {
+     "id": "table-0-0106",
+     "source": "table",
+     "spotId": "s106",
+     "points": 1,
+     "at": 1759968106000
+    },
+    {
+     "id": "table-0-0107",
+     "source": "table",
+     "spotId": "s107",
+     "points": 1,
+     "at": 1759968107000
+    },
+    {
+     "id": "table-0-0108",
+     "source": "table",
+     "spotId": "s108",
+     "points": 1,
+     "at": 1759968108000
+    },
+    {
+     "id": "table-0-0109",
+     "source": "table",
+     "spotId": "s109",
+     "points": 1,
+     "at": 1759968109000
+    },
+    {
+     "id": "table-0-0110",
+     "source": "table",
+     "spotId": "s110",
+     "points": 1,
+     "at": 1759968110000
+    },
+    {
+     "id": "table-0-0111",
+     "source": "table",
+     "spotId": "s111",
+     "points": 1,
+     "at": 1759968111000
+    },
+    {
+     "id": "table-0-0112",
+     "source": "table",
+     "spotId": "s112",
+     "points": 1,
+     "at": 1759968112000
+    },
+    {
+     "id": "table-0-0113",
+     "source": "table",
+     "spotId": "s113",
+     "points": 1,
+     "at": 1759968113000
+    },
+    {
+     "id": "table-0-0114",
+     "source": "table",
+     "spotId": "s114",
+     "points": 1,
+     "at": 1759968114000
+    },
+    {
+     "id": "table-0-0115",
+     "source": "table",
+     "spotId": "s115",
+     "points": 1,
+     "at": 1759968115000
+    },
+    {
+     "id": "table-0-0116",
+     "source": "table",
+     "spotId": "s116",
+     "points": 1,
+     "at": 1759968116000
+    },
+    {
+     "id": "table-0-0117",
+     "source": "table",
+     "spotId": "s117",
+     "points": 1,
+     "at": 1759968117000
+    },
+    {
+     "id": "table-0-0118",
+     "source": "table",
+     "spotId": "s118",
+     "points": 1,
+     "at": 1759968118000
+    },
+    {
+     "id": "table-0-0119",
+     "source": "table",
+     "spotId": "s119",
+     "points": 1,
+     "at": 1759968119000
+    },
+    {
+     "id": "table-0-0120",
+     "source": "table",
+     "spotId": "s120",
+     "points": 1,
+     "at": 1759968120000
+    },
+    {
+     "id": "table-0-0121",
+     "source": "table",
+     "spotId": "s121",
+     "points": 1,
+     "at": 1759968121000
+    },
+    {
+     "id": "table-0-0122",
+     "source": "table",
+     "spotId": "s122",
+     "points": 1,
+     "at": 1759968122000
+    },
+    {
+     "id": "table-0-0123",
+     "source": "table",
+     "spotId": "s123",
+     "points": 1,
+     "at": 1759968123000
+    },
+    {
+     "id": "table-0-0124",
+     "source": "table",
+     "spotId": "s124",
+     "points": 1,
+     "at": 1759968124000
+    },
+    {
+     "id": "table-0-0125",
+     "source": "table",
+     "spotId": "s125",
+     "points": 1,
+     "at": 1759968125000
+    },
+    {
+     "id": "table-0-0126",
+     "source": "table",
+     "spotId": "s126",
+     "points": 1,
+     "at": 1759968126000
+    },
+    {
+     "id": "table-0-0127",
+     "source": "table",
+     "spotId": "s127",
+     "points": 1,
+     "at": 1759968127000
+    },
+    {
+     "id": "table-0-0128",
+     "source": "table",
+     "spotId": "s128",
+     "points": 1,
+     "at": 1759968128000
+    },
+    {
+     "id": "table-0-0129",
+     "source": "table",
+     "spotId": "s129",
+     "points": 1,
+     "at": 1759968129000
+    }
+   ],
+   "expected": {
+    "tier": "diamond",
+    "form": 100.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": [
+     100.0
+    ]
+   }
+  },
+  {
+   "name": "ranked decisions do not touch the Drill rating",
+   "note": "20 Drill hits and 20 ranked misses: the Drill rating is 20 counted at 100",
+   "track": "drill",
+   "decisions": [
+    {
+     "id": "drill-0-0000",
+     "source": "drill",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "drill-0-0001",
+     "source": "drill",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "drill-0-0002",
+     "source": "drill",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "drill-0-0003",
+     "source": "drill",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "drill-0-0004",
+     "source": "drill",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "drill-0-0005",
+     "source": "drill",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "drill-0-0006",
+     "source": "drill",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "drill-0-0007",
+     "source": "drill",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "drill-0-0008",
+     "source": "drill",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "drill-0-0009",
+     "source": "drill",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "drill-0-0010",
+     "source": "drill",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "drill-0-0011",
+     "source": "drill",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "drill-0-0012",
+     "source": "drill",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "drill-0-0013",
+     "source": "drill",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "drill-0-0014",
+     "source": "drill",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "drill-0-0015",
+     "source": "drill",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "drill-0-0016",
+     "source": "drill",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "drill-0-0017",
+     "source": "drill",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "drill-0-0018",
+     "source": "drill",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "drill-0-0019",
+     "source": "drill",
+     "spotId": "s19",
+     "points": 1,
+     "at": 1759968019000
+    },
+    {
+     "id": "ranked-0-0100",
+     "source": "ranked",
+     "spotId": "s100",
+     "points": 0,
+     "at": 1759968100000
+    },
+    {
+     "id": "ranked-0-0101",
+     "source": "ranked",
+     "spotId": "s101",
+     "points": 0,
+     "at": 1759968101000
+    },
+    {
+     "id": "ranked-0-0102",
+     "source": "ranked",
+     "spotId": "s102",
+     "points": 0,
+     "at": 1759968102000
+    },
+    {
+     "id": "ranked-0-0103",
+     "source": "ranked",
+     "spotId": "s103",
+     "points": 0,
+     "at": 1759968103000
+    },
+    {
+     "id": "ranked-0-0104",
+     "source": "ranked",
+     "spotId": "s104",
+     "points": 0,
+     "at": 1759968104000
+    },
+    {
+     "id": "ranked-0-0105",
+     "source": "ranked",
+     "spotId": "s105",
+     "points": 0,
+     "at": 1759968105000
+    },
+    {
+     "id": "ranked-0-0106",
+     "source": "ranked",
+     "spotId": "s106",
+     "points": 0,
+     "at": 1759968106000
+    },
+    {
+     "id": "ranked-0-0107",
+     "source": "ranked",
+     "spotId": "s107",
+     "points": 0,
+     "at": 1759968107000
+    },
+    {
+     "id": "ranked-0-0108",
+     "source": "ranked",
+     "spotId": "s108",
+     "points": 0,
+     "at": 1759968108000
+    },
+    {
+     "id": "ranked-0-0109",
+     "source": "ranked",
+     "spotId": "s109",
+     "points": 0,
+     "at": 1759968109000
+    },
+    {
+     "id": "ranked-0-0110",
+     "source": "ranked",
+     "spotId": "s110",
+     "points": 0,
+     "at": 1759968110000
+    },
+    {
+     "id": "ranked-0-0111",
+     "source": "ranked",
+     "spotId": "s111",
+     "points": 0,
+     "at": 1759968111000
+    },
+    {
+     "id": "ranked-0-0112",
+     "source": "ranked",
+     "spotId": "s112",
+     "points": 0,
+     "at": 1759968112000
+    },
+    {
+     "id": "ranked-0-0113",
+     "source": "ranked",
+     "spotId": "s113",
+     "points": 0,
+     "at": 1759968113000
+    },
+    {
+     "id": "ranked-0-0114",
+     "source": "ranked",
+     "spotId": "s114",
+     "points": 0,
+     "at": 1759968114000
+    },
+    {
+     "id": "ranked-0-0115",
+     "source": "ranked",
+     "spotId": "s115",
+     "points": 0,
+     "at": 1759968115000
+    },
+    {
+     "id": "ranked-0-0116",
+     "source": "ranked",
+     "spotId": "s116",
+     "points": 0,
+     "at": 1759968116000
+    },
+    {
+     "id": "ranked-0-0117",
+     "source": "ranked",
+     "spotId": "s117",
+     "points": 0,
+     "at": 1759968117000
+    },
+    {
+     "id": "ranked-0-0118",
+     "source": "ranked",
+     "spotId": "s118",
+     "points": 0,
+     "at": 1759968118000
+    },
+    {
+     "id": "ranked-0-0119",
+     "source": "ranked",
+     "spotId": "s119",
+     "points": 0,
+     "at": 1759968119000
+    }
+   ],
+   "expected": {
+    "tier": "diamond",
+    "form": 100.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": [
+     100.0
+    ]
+   }
+  },
+  {
+   "name": "20 perfect ranked decisions place at diamond",
+   "note": "form 100",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 1,
+     "at": 1759968019000
+    }
+   ],
+   "expected": {
+    "tier": "diamond",
+    "form": 100.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": [
+     100.0
+    ]
+   }
+  },
+  {
+   "name": "20 ranked misses place at bronze",
+   "note": "form 0, next is silver at 55",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 0,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 0,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 0,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 0,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 0,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 0,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 0,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 0,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 0,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 0,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 0,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 0,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 0,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 0,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 0,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 0,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 0,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 0,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 0,
+     "at": 1759968019000
+    }
+   ],
+   "expected": {
+    "tier": "bronze",
+    "form": 0.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": "silver",
+    "nextFormNeeded": 55.0,
+    "recentForm": [
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "the same 54% is silver on the Drill",
+   "note": "27 of 50, spread evenly, is form 54: silver on the Drill (45 to 59)",
+   "track": "drill",
+   "decisions": [
+    {
+     "id": "drill-0-0000",
+     "source": "drill",
+     "spotId": "s0",
+     "points": 0,
+     "at": 1759968000000
+    },
+    {
+     "id": "drill-0-0001",
+     "source": "drill",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "drill-0-0002",
+     "source": "drill",
+     "spotId": "s2",
+     "points": 0,
+     "at": 1759968002000
+    },
+    {
+     "id": "drill-0-0003",
+     "source": "drill",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "drill-0-0004",
+     "source": "drill",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "drill-0-0005",
+     "source": "drill",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "drill-0-0006",
+     "source": "drill",
+     "spotId": "s6",
+     "points": 0,
+     "at": 1759968006000
+    },
+    {
+     "id": "drill-0-0007",
+     "source": "drill",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "drill-0-0008",
+     "source": "drill",
+     "spotId": "s8",
+     "points": 0,
+     "at": 1759968008000
+    },
+    {
+     "id": "drill-0-0009",
+     "source": "drill",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "drill-0-0010",
+     "source": "drill",
+     "spotId": "s10",
+     "points": 0,
+     "at": 1759968010000
+    },
+    {
+     "id": "drill-0-0011",
+     "source": "drill",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "drill-0-0012",
+     "source": "drill",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "drill-0-0013",
+     "source": "drill",
+     "spotId": "s13",
+     "points": 0,
+     "at": 1759968013000
+    },
+    {
+     "id": "drill-0-0014",
+     "source": "drill",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "drill-0-0015",
+     "source": "drill",
+     "spotId": "s15",
+     "points": 0,
+     "at": 1759968015000
+    },
+    {
+     "id": "drill-0-0016",
+     "source": "drill",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "drill-0-0017",
+     "source": "drill",
+     "spotId": "s17",
+     "points": 0,
+     "at": 1759968017000
+    },
+    {
+     "id": "drill-0-0018",
+     "source": "drill",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "drill-0-0019",
+     "source": "drill",
+     "spotId": "s19",
+     "points": 0,
+     "at": 1759968019000
+    },
+    {
+     "id": "drill-0-0020",
+     "source": "drill",
+     "spotId": "s20",
+     "points": 1,
+     "at": 1759968020000
+    },
+    {
+     "id": "drill-0-0021",
+     "source": "drill",
+     "spotId": "s21",
+     "points": 0,
+     "at": 1759968021000
+    },
+    {
+     "id": "drill-0-0022",
+     "source": "drill",
+     "spotId": "s22",
+     "points": 1,
+     "at": 1759968022000
+    },
+    {
+     "id": "drill-0-0023",
+     "source": "drill",
+     "spotId": "s23",
+     "points": 0,
+     "at": 1759968023000
+    },
+    {
+     "id": "drill-0-0024",
+     "source": "drill",
+     "spotId": "s24",
+     "points": 1,
+     "at": 1759968024000
+    },
+    {
+     "id": "drill-0-0025",
+     "source": "drill",
+     "spotId": "s25",
+     "points": 1,
+     "at": 1759968025000
+    },
+    {
+     "id": "drill-0-0026",
+     "source": "drill",
+     "spotId": "s26",
+     "points": 0,
+     "at": 1759968026000
+    },
+    {
+     "id": "drill-0-0027",
+     "source": "drill",
+     "spotId": "s27",
+     "points": 1,
+     "at": 1759968027000
+    },
+    {
+     "id": "drill-0-0028",
+     "source": "drill",
+     "spotId": "s28",
+     "points": 0,
+     "at": 1759968028000
+    },
+    {
+     "id": "drill-0-0029",
+     "source": "drill",
+     "spotId": "s29",
+     "points": 1,
+     "at": 1759968029000
+    },
+    {
+     "id": "drill-0-0030",
+     "source": "drill",
+     "spotId": "s30",
+     "points": 0,
+     "at": 1759968030000
+    },
+    {
+     "id": "drill-0-0031",
+     "source": "drill",
+     "spotId": "s31",
+     "points": 1,
+     "at": 1759968031000
+    },
+    {
+     "id": "drill-0-0032",
+     "source": "drill",
+     "spotId": "s32",
+     "points": 0,
+     "at": 1759968032000
+    },
+    {
+     "id": "drill-0-0033",
+     "source": "drill",
+     "spotId": "s33",
+     "points": 1,
+     "at": 1759968033000
+    },
+    {
+     "id": "drill-0-0034",
+     "source": "drill",
+     "spotId": "s34",
+     "points": 0,
+     "at": 1759968034000
+    },
+    {
+     "id": "drill-0-0035",
+     "source": "drill",
+     "spotId": "s35",
+     "points": 1,
+     "at": 1759968035000
+    },
+    {
+     "id": "drill-0-0036",
+     "source": "drill",
+     "spotId": "s36",
+     "points": 0,
+     "at": 1759968036000
+    },
+    {
+     "id": "drill-0-0037",
+     "source": "drill",
+     "spotId": "s37",
+     "points": 1,
+     "at": 1759968037000
+    },
+    {
+     "id": "drill-0-0038",
+     "source": "drill",
+     "spotId": "s38",
+     "points": 1,
+     "at": 1759968038000
+    },
+    {
+     "id": "drill-0-0039",
+     "source": "drill",
+     "spotId": "s39",
+     "points": 0,
+     "at": 1759968039000
+    },
+    {
+     "id": "drill-0-0040",
+     "source": "drill",
+     "spotId": "s40",
+     "points": 1,
+     "at": 1759968040000
+    },
+    {
+     "id": "drill-0-0041",
+     "source": "drill",
+     "spotId": "s41",
+     "points": 0,
+     "at": 1759968041000
+    },
+    {
+     "id": "drill-0-0042",
+     "source": "drill",
+     "spotId": "s42",
+     "points": 1,
+     "at": 1759968042000
+    },
+    {
+     "id": "drill-0-0043",
+     "source": "drill",
+     "spotId": "s43",
+     "points": 0,
+     "at": 1759968043000
+    },
+    {
+     "id": "drill-0-0044",
+     "source": "drill",
+     "spotId": "s44",
+     "points": 1,
+     "at": 1759968044000
+    },
+    {
+     "id": "drill-0-0045",
+     "source": "drill",
+     "spotId": "s45",
+     "points": 0,
+     "at": 1759968045000
+    },
+    {
+     "id": "drill-0-0046",
+     "source": "drill",
+     "spotId": "s46",
+     "points": 1,
+     "at": 1759968046000
+    },
+    {
+     "id": "drill-0-0047",
+     "source": "drill",
+     "spotId": "s47",
+     "points": 0,
+     "at": 1759968047000
+    },
+    {
+     "id": "drill-0-0048",
+     "source": "drill",
+     "spotId": "s48",
+     "points": 1,
+     "at": 1759968048000
+    },
+    {
+     "id": "drill-0-0049",
+     "source": "drill",
+     "spotId": "s49",
+     "points": 1,
+     "at": 1759968049000
+    }
+   ],
+   "expected": {
+    "tier": "silver",
+    "form": 54.0,
+    "counted": 50,
+    "placementDone": 20,
+    "nextTier": "gold",
+    "nextFormNeeded": 60.0,
+    "recentForm": [
+     51.6,
+     53.1,
+     51.5,
+     52.9,
+     51.4,
+     52.8,
+     51.4,
+     52.6,
+     53.8,
+     52.5,
+     53.7,
+     52.4,
+     53.5,
+     52.3,
+     53.3,
+     52.2,
+     53.2,
+     52.1,
+     53.1,
+     54.0
+    ]
+   }
+  },
+  {
+   "name": "...and bronze in ranked, which has its own floors",
+   "note": "the same 27 of 50 is form 54 and never reaches 55 on the way: bronze in ranked (silver starts at 55)",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 0,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 0,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 0,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 0,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 0,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 0,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 0,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 0,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 0,
+     "at": 1759968019000
+    },
+    {
+     "id": "ranked-0-0020",
+     "source": "ranked",
+     "spotId": "s20",
+     "points": 1,
+     "at": 1759968020000
+    },
+    {
+     "id": "ranked-0-0021",
+     "source": "ranked",
+     "spotId": "s21",
+     "points": 0,
+     "at": 1759968021000
+    },
+    {
+     "id": "ranked-0-0022",
+     "source": "ranked",
+     "spotId": "s22",
+     "points": 1,
+     "at": 1759968022000
+    },
+    {
+     "id": "ranked-0-0023",
+     "source": "ranked",
+     "spotId": "s23",
+     "points": 0,
+     "at": 1759968023000
+    },
+    {
+     "id": "ranked-0-0024",
+     "source": "ranked",
+     "spotId": "s24",
+     "points": 1,
+     "at": 1759968024000
+    },
+    {
+     "id": "ranked-0-0025",
+     "source": "ranked",
+     "spotId": "s25",
+     "points": 1,
+     "at": 1759968025000
+    },
+    {
+     "id": "ranked-0-0026",
+     "source": "ranked",
+     "spotId": "s26",
+     "points": 0,
+     "at": 1759968026000
+    },
+    {
+     "id": "ranked-0-0027",
+     "source": "ranked",
+     "spotId": "s27",
+     "points": 1,
+     "at": 1759968027000
+    },
+    {
+     "id": "ranked-0-0028",
+     "source": "ranked",
+     "spotId": "s28",
+     "points": 0,
+     "at": 1759968028000
+    },
+    {
+     "id": "ranked-0-0029",
+     "source": "ranked",
+     "spotId": "s29",
+     "points": 1,
+     "at": 1759968029000
+    },
+    {
+     "id": "ranked-0-0030",
+     "source": "ranked",
+     "spotId": "s30",
+     "points": 0,
+     "at": 1759968030000
+    },
+    {
+     "id": "ranked-0-0031",
+     "source": "ranked",
+     "spotId": "s31",
+     "points": 1,
+     "at": 1759968031000
+    },
+    {
+     "id": "ranked-0-0032",
+     "source": "ranked",
+     "spotId": "s32",
+     "points": 0,
+     "at": 1759968032000
+    },
+    {
+     "id": "ranked-0-0033",
+     "source": "ranked",
+     "spotId": "s33",
+     "points": 1,
+     "at": 1759968033000
+    },
+    {
+     "id": "ranked-0-0034",
+     "source": "ranked",
+     "spotId": "s34",
+     "points": 0,
+     "at": 1759968034000
+    },
+    {
+     "id": "ranked-0-0035",
+     "source": "ranked",
+     "spotId": "s35",
+     "points": 1,
+     "at": 1759968035000
+    },
+    {
+     "id": "ranked-0-0036",
+     "source": "ranked",
+     "spotId": "s36",
+     "points": 0,
+     "at": 1759968036000
+    },
+    {
+     "id": "ranked-0-0037",
+     "source": "ranked",
+     "spotId": "s37",
+     "points": 1,
+     "at": 1759968037000
+    },
+    {
+     "id": "ranked-0-0038",
+     "source": "ranked",
+     "spotId": "s38",
+     "points": 1,
+     "at": 1759968038000
+    },
+    {
+     "id": "ranked-0-0039",
+     "source": "ranked",
+     "spotId": "s39",
+     "points": 0,
+     "at": 1759968039000
+    },
+    {
+     "id": "ranked-0-0040",
+     "source": "ranked",
+     "spotId": "s40",
+     "points": 1,
+     "at": 1759968040000
+    },
+    {
+     "id": "ranked-0-0041",
+     "source": "ranked",
+     "spotId": "s41",
+     "points": 0,
+     "at": 1759968041000
+    },
+    {
+     "id": "ranked-0-0042",
+     "source": "ranked",
+     "spotId": "s42",
+     "points": 1,
+     "at": 1759968042000
+    },
+    {
+     "id": "ranked-0-0043",
+     "source": "ranked",
+     "spotId": "s43",
+     "points": 0,
+     "at": 1759968043000
+    },
+    {
+     "id": "ranked-0-0044",
+     "source": "ranked",
+     "spotId": "s44",
+     "points": 1,
+     "at": 1759968044000
+    },
+    {
+     "id": "ranked-0-0045",
+     "source": "ranked",
+     "spotId": "s45",
+     "points": 0,
+     "at": 1759968045000
+    },
+    {
+     "id": "ranked-0-0046",
+     "source": "ranked",
+     "spotId": "s46",
+     "points": 1,
+     "at": 1759968046000
+    },
+    {
+     "id": "ranked-0-0047",
+     "source": "ranked",
+     "spotId": "s47",
+     "points": 0,
+     "at": 1759968047000
+    },
+    {
+     "id": "ranked-0-0048",
+     "source": "ranked",
+     "spotId": "s48",
+     "points": 1,
+     "at": 1759968048000
+    },
+    {
+     "id": "ranked-0-0049",
+     "source": "ranked",
+     "spotId": "s49",
+     "points": 1,
+     "at": 1759968049000
+    }
+   ],
+   "expected": {
+    "tier": "bronze",
+    "form": 54.0,
+    "counted": 50,
+    "placementDone": 20,
+    "nextTier": "silver",
+    "nextFormNeeded": 55.0,
+    "recentForm": [
+     51.6,
+     53.1,
+     51.5,
+     52.9,
+     51.4,
+     52.8,
+     51.4,
+     52.6,
+     53.8,
+     52.5,
+     53.7,
+     52.4,
+     53.5,
+     52.3,
+     53.3,
+     52.2,
+     53.2,
+     52.1,
+     53.1,
+     54.0
+    ]
+   }
+  },
+  {
+   "name": "ranked: reaching platinum at 80",
+   "note": "16 of 20 is form 80: platinum in ranked (80 to 89)",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 0,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 0,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 0,
+     "at": 1759968019000
+    }
+   ],
+   "expected": {
+    "tier": "platinum",
+    "form": 80.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": "diamond",
+    "nextFormNeeded": 90.0,
+    "recentForm": [
+     80.0
+    ]
+   }
+  },
+  {
+   "name": "ranked: a dip of more than 3 below the floor drops the tier",
+   "note": "16 of 22 is form 72.7, 7 below platinum's 80 and past the 3-point buffer: it drops to gold (68 to 79)",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 0,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 0,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 0,
+     "at": 1759968019000
+    },
+    {
+     "id": "ranked-0-0020",
+     "source": "ranked",
+     "spotId": "s20",
+     "points": 0,
+     "at": 1759968020000
+    },
+    {
+     "id": "ranked-0-0021",
+     "source": "ranked",
+     "spotId": "s21",
+     "points": 0,
+     "at": 1759968021000
+    }
+   ],
+   "expected": {
+    "tier": "gold",
+    "form": 72.7,
+    "counted": 22,
+    "placementDone": 20,
+    "nextTier": "platinum",
+    "nextFormNeeded": 80.0,
+    "recentForm": [
+     80.0,
+     76.2,
+     72.7
+    ]
+   }
+  },
+  {
+   "name": "ranked: a dip inside the buffer keeps the tier",
+   "note": "17 of 20 is form 85 (platinum); two misses make 17 of 22 = 77.3, under 80 but within 3 of it, so it stays platinum",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 0,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 0,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 0,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "ranked-0-0019",
+     "source": "ranked",
+     "spotId": "s19",
+     "points": 1,
+     "at": 1759968019000
+    },
+    {
+     "id": "ranked-0-0020",
+     "source": "ranked",
+     "spotId": "s20",
+     "points": 0,
+     "at": 1759968020000
+    },
+    {
+     "id": "ranked-0-0021",
+     "source": "ranked",
+     "spotId": "s21",
+     "points": 0,
+     "at": 1759968021000
+    }
+   ],
+   "expected": {
+    "tier": "platinum",
+    "form": 77.3,
+    "counted": 22,
+    "placementDone": 20,
+    "nextTier": "diamond",
+    "nextFormNeeded": 90.0,
+    "recentForm": [
+     85.0,
+     81.0,
+     77.3
+    ]
+   }
+  },
+  {
+   "name": "a ranked spot repeated the same day counts once",
+   "note": "21 ranked decisions, two on one spot: 20 count",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "r-x",
+     "source": "ranked",
+     "spotId": "same-spot",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "r-y",
+     "source": "ranked",
+     "spotId": "same-spot",
+     "points": 1,
+     "at": 1759968002000
+    }
+   ],
+   "expected": {
+    "tier": "diamond",
+    "form": 100.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": [
+     100.0
+    ]
+   }
+  },
+  {
+   "name": "the same spot as a Drill decision does not cancel a ranked one",
+   "note": "the once-a-day rule is per source: a Drill answer and a ranked answer to one spot both count, in their own ratings",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "d-x",
+     "source": "drill",
+     "spotId": "same-spot",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "ranked-0-0010",
+     "source": "ranked",
+     "spotId": "s10",
+     "points": 1,
+     "at": 1759968010000
+    },
+    {
+     "id": "ranked-0-0011",
+     "source": "ranked",
+     "spotId": "s11",
+     "points": 1,
+     "at": 1759968011000
+    },
+    {
+     "id": "ranked-0-0012",
+     "source": "ranked",
+     "spotId": "s12",
+     "points": 1,
+     "at": 1759968012000
+    },
+    {
+     "id": "ranked-0-0013",
+     "source": "ranked",
+     "spotId": "s13",
+     "points": 1,
+     "at": 1759968013000
+    },
+    {
+     "id": "ranked-0-0014",
+     "source": "ranked",
+     "spotId": "s14",
+     "points": 1,
+     "at": 1759968014000
+    },
+    {
+     "id": "ranked-0-0015",
+     "source": "ranked",
+     "spotId": "s15",
+     "points": 1,
+     "at": 1759968015000
+    },
+    {
+     "id": "ranked-0-0016",
+     "source": "ranked",
+     "spotId": "s16",
+     "points": 1,
+     "at": 1759968016000
+    },
+    {
+     "id": "ranked-0-0017",
+     "source": "ranked",
+     "spotId": "s17",
+     "points": 1,
+     "at": 1759968017000
+    },
+    {
+     "id": "ranked-0-0018",
+     "source": "ranked",
+     "spotId": "s18",
+     "points": 1,
+     "at": 1759968018000
+    },
+    {
+     "id": "r-x",
+     "source": "ranked",
+     "spotId": "same-spot",
+     "points": 1,
+     "at": 1759968001000
+    }
+   ],
+   "expected": {
+    "tier": "diamond",
+    "form": 100.0,
+    "counted": 20,
+    "placementDone": 20,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": [
+     100.0
+    ]
+   }
+  },
+  {
+   "name": "the ranked rating ignores the Drill",
+   "note": "10 ranked hits and 30 Drill hits: 10 ranked counted, still placing",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "drill-0-0200",
+     "source": "drill",
+     "spotId": "s200",
+     "points": 1,
+     "at": 1759968200000
+    },
+    {
+     "id": "drill-0-0201",
+     "source": "drill",
+     "spotId": "s201",
+     "points": 1,
+     "at": 1759968201000
+    },
+    {
+     "id": "drill-0-0202",
+     "source": "drill",
+     "spotId": "s202",
+     "points": 1,
+     "at": 1759968202000
+    },
+    {
+     "id": "drill-0-0203",
+     "source": "drill",
+     "spotId": "s203",
+     "points": 1,
+     "at": 1759968203000
+    },
+    {
+     "id": "drill-0-0204",
+     "source": "drill",
+     "spotId": "s204",
+     "points": 1,
+     "at": 1759968204000
+    },
+    {
+     "id": "drill-0-0205",
+     "source": "drill",
+     "spotId": "s205",
+     "points": 1,
+     "at": 1759968205000
+    },
+    {
+     "id": "drill-0-0206",
+     "source": "drill",
+     "spotId": "s206",
+     "points": 1,
+     "at": 1759968206000
+    },
+    {
+     "id": "drill-0-0207",
+     "source": "drill",
+     "spotId": "s207",
+     "points": 1,
+     "at": 1759968207000
+    },
+    {
+     "id": "drill-0-0208",
+     "source": "drill",
+     "spotId": "s208",
+     "points": 1,
+     "at": 1759968208000
+    },
+    {
+     "id": "drill-0-0209",
+     "source": "drill",
+     "spotId": "s209",
+     "points": 1,
+     "at": 1759968209000
+    },
+    {
+     "id": "drill-0-0210",
+     "source": "drill",
+     "spotId": "s210",
+     "points": 1,
+     "at": 1759968210000
+    },
+    {
+     "id": "drill-0-0211",
+     "source": "drill",
+     "spotId": "s211",
+     "points": 1,
+     "at": 1759968211000
+    },
+    {
+     "id": "drill-0-0212",
+     "source": "drill",
+     "spotId": "s212",
+     "points": 1,
+     "at": 1759968212000
+    },
+    {
+     "id": "drill-0-0213",
+     "source": "drill",
+     "spotId": "s213",
+     "points": 1,
+     "at": 1759968213000
+    },
+    {
+     "id": "drill-0-0214",
+     "source": "drill",
+     "spotId": "s214",
+     "points": 1,
+     "at": 1759968214000
+    },
+    {
+     "id": "drill-0-0215",
+     "source": "drill",
+     "spotId": "s215",
+     "points": 1,
+     "at": 1759968215000
+    },
+    {
+     "id": "drill-0-0216",
+     "source": "drill",
+     "spotId": "s216",
+     "points": 1,
+     "at": 1759968216000
+    },
+    {
+     "id": "drill-0-0217",
+     "source": "drill",
+     "spotId": "s217",
+     "points": 1,
+     "at": 1759968217000
+    },
+    {
+     "id": "drill-0-0218",
+     "source": "drill",
+     "spotId": "s218",
+     "points": 1,
+     "at": 1759968218000
+    },
+    {
+     "id": "drill-0-0219",
+     "source": "drill",
+     "spotId": "s219",
+     "points": 1,
+     "at": 1759968219000
+    },
+    {
+     "id": "drill-0-0220",
+     "source": "drill",
+     "spotId": "s220",
+     "points": 1,
+     "at": 1759968220000
+    },
+    {
+     "id": "drill-0-0221",
+     "source": "drill",
+     "spotId": "s221",
+     "points": 1,
+     "at": 1759968221000
+    },
+    {
+     "id": "drill-0-0222",
+     "source": "drill",
+     "spotId": "s222",
+     "points": 1,
+     "at": 1759968222000
+    },
+    {
+     "id": "drill-0-0223",
+     "source": "drill",
+     "spotId": "s223",
+     "points": 1,
+     "at": 1759968223000
+    },
+    {
+     "id": "drill-0-0224",
+     "source": "drill",
+     "spotId": "s224",
+     "points": 1,
+     "at": 1759968224000
+    },
+    {
+     "id": "drill-0-0225",
+     "source": "drill",
+     "spotId": "s225",
+     "points": 1,
+     "at": 1759968225000
+    },
+    {
+     "id": "drill-0-0226",
+     "source": "drill",
+     "spotId": "s226",
+     "points": 1,
+     "at": 1759968226000
+    },
+    {
+     "id": "drill-0-0227",
+     "source": "drill",
+     "spotId": "s227",
+     "points": 1,
+     "at": 1759968227000
+    },
+    {
+     "id": "drill-0-0228",
+     "source": "drill",
+     "spotId": "s228",
+     "points": 1,
+     "at": 1759968228000
+    },
+    {
+     "id": "drill-0-0229",
+     "source": "drill",
+     "spotId": "s229",
+     "points": 1,
+     "at": 1759968229000
+    }
+   ],
+   "expected": {
+    "tier": null,
+    "form": null,
+    "counted": 10,
+    "placementDone": 10,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": []
+   }
+  },
+  {
+   "name": "the ranked rating ignores the practice table",
+   "note": "10 ranked hits and 30 table hits: 10 counted, still placing",
+   "track": "ranked",
+   "decisions": [
+    {
+     "id": "ranked-0-0000",
+     "source": "ranked",
+     "spotId": "s0",
+     "points": 1,
+     "at": 1759968000000
+    },
+    {
+     "id": "ranked-0-0001",
+     "source": "ranked",
+     "spotId": "s1",
+     "points": 1,
+     "at": 1759968001000
+    },
+    {
+     "id": "ranked-0-0002",
+     "source": "ranked",
+     "spotId": "s2",
+     "points": 1,
+     "at": 1759968002000
+    },
+    {
+     "id": "ranked-0-0003",
+     "source": "ranked",
+     "spotId": "s3",
+     "points": 1,
+     "at": 1759968003000
+    },
+    {
+     "id": "ranked-0-0004",
+     "source": "ranked",
+     "spotId": "s4",
+     "points": 1,
+     "at": 1759968004000
+    },
+    {
+     "id": "ranked-0-0005",
+     "source": "ranked",
+     "spotId": "s5",
+     "points": 1,
+     "at": 1759968005000
+    },
+    {
+     "id": "ranked-0-0006",
+     "source": "ranked",
+     "spotId": "s6",
+     "points": 1,
+     "at": 1759968006000
+    },
+    {
+     "id": "ranked-0-0007",
+     "source": "ranked",
+     "spotId": "s7",
+     "points": 1,
+     "at": 1759968007000
+    },
+    {
+     "id": "ranked-0-0008",
+     "source": "ranked",
+     "spotId": "s8",
+     "points": 1,
+     "at": 1759968008000
+    },
+    {
+     "id": "ranked-0-0009",
+     "source": "ranked",
+     "spotId": "s9",
+     "points": 1,
+     "at": 1759968009000
+    },
+    {
+     "id": "table-0-0200",
+     "source": "table",
+     "spotId": "s200",
+     "points": 1,
+     "at": 1759968200000
+    },
+    {
+     "id": "table-0-0201",
+     "source": "table",
+     "spotId": "s201",
+     "points": 1,
+     "at": 1759968201000
+    },
+    {
+     "id": "table-0-0202",
+     "source": "table",
+     "spotId": "s202",
+     "points": 1,
+     "at": 1759968202000
+    },
+    {
+     "id": "table-0-0203",
+     "source": "table",
+     "spotId": "s203",
+     "points": 1,
+     "at": 1759968203000
+    },
+    {
+     "id": "table-0-0204",
+     "source": "table",
+     "spotId": "s204",
+     "points": 1,
+     "at": 1759968204000
+    },
+    {
+     "id": "table-0-0205",
+     "source": "table",
+     "spotId": "s205",
+     "points": 1,
+     "at": 1759968205000
+    },
+    {
+     "id": "table-0-0206",
+     "source": "table",
+     "spotId": "s206",
+     "points": 1,
+     "at": 1759968206000
+    },
+    {
+     "id": "table-0-0207",
+     "source": "table",
+     "spotId": "s207",
+     "points": 1,
+     "at": 1759968207000
+    },
+    {
+     "id": "table-0-0208",
+     "source": "table",
+     "spotId": "s208",
+     "points": 1,
+     "at": 1759968208000
+    },
+    {
+     "id": "table-0-0209",
+     "source": "table",
+     "spotId": "s209",
+     "points": 1,
+     "at": 1759968209000
+    },
+    {
+     "id": "table-0-0210",
+     "source": "table",
+     "spotId": "s210",
+     "points": 1,
+     "at": 1759968210000
+    },
+    {
+     "id": "table-0-0211",
+     "source": "table",
+     "spotId": "s211",
+     "points": 1,
+     "at": 1759968211000
+    },
+    {
+     "id": "table-0-0212",
+     "source": "table",
+     "spotId": "s212",
+     "points": 1,
+     "at": 1759968212000
+    },
+    {
+     "id": "table-0-0213",
+     "source": "table",
+     "spotId": "s213",
+     "points": 1,
+     "at": 1759968213000
+    },
+    {
+     "id": "table-0-0214",
+     "source": "table",
+     "spotId": "s214",
+     "points": 1,
+     "at": 1759968214000
+    },
+    {
+     "id": "table-0-0215",
+     "source": "table",
+     "spotId": "s215",
+     "points": 1,
+     "at": 1759968215000
+    },
+    {
+     "id": "table-0-0216",
+     "source": "table",
+     "spotId": "s216",
+     "points": 1,
+     "at": 1759968216000
+    },
+    {
+     "id": "table-0-0217",
+     "source": "table",
+     "spotId": "s217",
+     "points": 1,
+     "at": 1759968217000
+    },
+    {
+     "id": "table-0-0218",
+     "source": "table",
+     "spotId": "s218",
+     "points": 1,
+     "at": 1759968218000
+    },
+    {
+     "id": "table-0-0219",
+     "source": "table",
+     "spotId": "s219",
+     "points": 1,
+     "at": 1759968219000
+    },
+    {
+     "id": "table-0-0220",
+     "source": "table",
+     "spotId": "s220",
+     "points": 1,
+     "at": 1759968220000
+    },
+    {
+     "id": "table-0-0221",
+     "source": "table",
+     "spotId": "s221",
+     "points": 1,
+     "at": 1759968221000
+    },
+    {
+     "id": "table-0-0222",
+     "source": "table",
+     "spotId": "s222",
+     "points": 1,
+     "at": 1759968222000
+    },
+    {
+     "id": "table-0-0223",
+     "source": "table",
+     "spotId": "s223",
+     "points": 1,
+     "at": 1759968223000
+    },
+    {
+     "id": "table-0-0224",
+     "source": "table",
+     "spotId": "s224",
+     "points": 1,
+     "at": 1759968224000
+    },
+    {
+     "id": "table-0-0225",
+     "source": "table",
+     "spotId": "s225",
+     "points": 1,
+     "at": 1759968225000
+    },
+    {
+     "id": "table-0-0226",
+     "source": "table",
+     "spotId": "s226",
+     "points": 1,
+     "at": 1759968226000
+    },
+    {
+     "id": "table-0-0227",
+     "source": "table",
+     "spotId": "s227",
+     "points": 1,
+     "at": 1759968227000
+    },
+    {
+     "id": "table-0-0228",
+     "source": "table",
+     "spotId": "s228",
+     "points": 1,
+     "at": 1759968228000
+    },
+    {
+     "id": "table-0-0229",
+     "source": "table",
+     "spotId": "s229",
+     "points": 1,
+     "at": 1759968229000
+    }
+   ],
+   "expected": {
+    "tier": null,
+    "form": null,
+    "counted": 10,
+    "placementDone": 10,
+    "nextTier": null,
+    "nextFormNeeded": null,
+    "recentForm": []
    }
   }
  ]

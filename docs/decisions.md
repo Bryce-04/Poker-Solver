@@ -6,6 +6,49 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — Two separate ratings: Drill and Ranked (and Practice isn't rated)
+
+Status: **proposed** (on branch `ranked-6max`, not merged). Supersedes the single blended Rank in the 2026-12-01 "Rank" entry.
+
+**What.** There are now two ratings, each from one kind of decision, with its own placement, window and tier floors, and no
+blended number:
+- **Drill**: flop, turn and river decisions graded against the solver (the Drill, and the practice table's postflop steps).
+- **Ranked**: preflop decisions in ranked sets, dealt and graded by the server against the reference charts.
+- **The practice table's preflop hands are not rated.** Practice is for learning and Ranked is the test. The formula ignores
+  source `table`, the app no longer records it, and `POST /rank/decisions` accepts and drops it so an older app's upload doesn't fail.
+
+**Why.** `apps/api/scripts/rank_calibration.py` shows the two are on different scales: a random player scores about 33 on the Drill
+and 41 on ranked sets, and a player who plays the solver's own mix scores about 82 on the Drill (the solver mixes, so the best
+single action isn't always the mix) but 100 on ranked (one right answer). With one set of floors, guessing could reach Silver on the
+6-max side and the same skill landed a tier higher there. They also test different skills (flop play against the solver, preflop
+chart knowledge), only ranked is server-graded (so only it can feed a public board), and two near-identical numbers on different
+screens were already being confused (a player asked which of "54%" and "56.7%" was which).
+
+**Choices.**
+- **Floors per track**, from the simulation: Drill 45 / 60 / 75 / 88; Ranked 55 / 68 / 80 / 90. A random player stays Bronze (97 to
+  98% of windows), a player who is right 60% of the time is mostly Gold, 75% Platinum, 90% Diamond, on both.
+- **The API stays compatible.** `GET /rank` and `POST /rank/decisions` return `tracks: {drill, ranked}` and keep the Drill rating's
+  fields at the top level, so a web app deployed before the split keeps working; the new app reads `tracks`, and the app parses an
+  older flat reply too.
+- **The Train card shows both**, Ranked first and the Drill second, each with its own button and states. Ranked says it needs an
+  account (signed out) or a connection (offline) instead of showing numbers it can't know. A ranked set's result shows the Ranked
+  rating change once.
+- **No migration.** The `decisions` table already records the source.
+
+**This reverses a choice the team made on purpose.** The practice table counted at half weight, and wendling kept it there after
+calibrating with it. It is the part of this change that most needs the team's agreement, and it is one line to undo in the app
+(`PracticeTable.tsx`'s record call) and in `SOURCE_WEIGHT`.
+
+**Verified.** `pnpm check:web` (797 tests); 112 server tests for the rating, the routes and ranked sets; the formula's 26 shared
+cases agree in both languages (each checked by hand; the generator is in the repo and a test fails if the file drifts); 36 checks in
+Chrome against the real API and a local database for ranked play, and 18 for the signed-in Drill rating, including: the two ratings
+are separate over real HTTP, `GET /rank` still has the old fields, and an older app's practice-table decisions are accepted but rate
+and store nothing.
+
+**Not done.** A real phone and first-time users. Existing production rows with source `table` stay in the database, ignored.
+
+---
+
 ## 2026-12-02 — 3-bet pots on the flop
 
 Status: **proposed**.
@@ -50,6 +93,47 @@ you meet each decision, not how any bot plays. The earlier random dealing is sti
 **Not changed.** The decisions after your first one (facing a 3-bet or a 4-bet) are not filtered for being close calls; they follow
 from your hand and the bot's. `rank_calibration.py` still draws table spots uniformly, not 50/50, so its table numbers are a little
 off for the new mix (a random guesser scores about 38 on the table either way).
+
+---
+
+## 2026-12-02 — Ranked 6-max: a timed set the server deals and grades
+
+Status: **proposed** (built on branch `ranked-6max`, not merged). Spec: `docs/ranked-6max.md`. Ownership:
+`docs/ranked-table-handoff.md` (this is the "ranked" side).
+
+**What.** Beside Practice (learn: an answer after every hand, the coach, retry) there is now **Ranked** (test): a set of 15
+close-call decisions, no right or wrong until the end, a shot clock, then a review with the coach. A result counts toward
+the rank at full weight.
+- **The server deals and grades.** A client-graded score can be forged (`POST /rank/decisions` believes the points it is
+  sent), so a ranked set is dealt by `POST /ranked/sets` (no answers in it), played in the app, and graded by
+  `POST /ranked/sets/{id}/submit`, which writes the decisions itself as `source: "ranked"`. `/rank/decisions` still refuses
+  that source. A set is submitted once, expires after 30 minutes, and at most 10 are dealt a day.
+- **Spots, not hands.** Ranked deals independent decisions (`open`, `vs-open`, `vs-3bet`, `vs-4bet`) so each is graded by a
+  chart lookup, with no bots to simulate. The pool is 1,314 close-call spots. Practice keeps playing a hand through.
+- **Two graders of one chart**, held together by `apps/web/src/data/ranked-pool.fixtures.json`: the web's own `nodeFor` /
+  `isCloseCall` and the server's `app/ranked.py` are both tested against it, so CI fails if either drifts
+  (`scripts/make_ranked_pool.py` writes it).
+- **Two numbers.** The personal **Rank** counts everything. The **Ranked rating** is the same formula over ranked-set
+  decisions only, so a future public board never includes decisions graded in the app. The once-a-day rule became per
+  source, so practising a spot doesn't cancel it in a ranked set.
+- **The app holds answers on the device** while you play (resume after closing the app; retry a failed submit) and never
+  records a ranked decision itself.
+
+**Choices.** The clock is the app's courtesy; the server only refuses a set answered faster than a person can (under 0.5 s a
+hand in total) or with times that add up to more than the set took. Ranked needs an account and a connection; the start
+screen says why, and says "waking the server" on a cold start.
+
+**What it does not stop, and the screen says so:** a player looking an answer up in the charts the app also ships for
+Practice. Ranked is "graded by the server, not proctored".
+
+**Verified.** `pnpm check:web` (780 tests), the parity of the two graders on all 1,314 spots, 29 route tests (two checked to
+fail when the code is broken), migration `0006` both ways, and 31 checks in Chrome against the real API and a local database
+(a perfect set, misses and review, resume, a second deal refused, a second submit refused, a forged decision refused, an
+instant set refused, the network dropping and a retry). Looking at the real screens found the answers below the fold, then
+covering the hole cards, and a doubled result line; all fixed.
+
+**Not done.** The leaderboard (design in `docs/ranked-6max.md` section 8), promotion sets, postflop spots, a real phone, and
+first-time users. The team has not seen this.
 
 ---
 

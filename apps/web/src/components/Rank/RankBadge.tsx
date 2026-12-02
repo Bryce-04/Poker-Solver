@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { TIERS, type TierId } from "../../lib/rank";
+import { TIER_ORDER, type TierId } from "../../lib/rank";
 import { tierLabel } from "../../lib/rankView";
 import "./Rank.css";
 
@@ -10,7 +10,7 @@ import "./Rank.css";
  */
 export function RankBadge({ tier, size = "md" }: { tier: TierId | null; size?: "sm" | "md" | "lg" }) {
   const gradient = useId();
-  const pips = tier === null ? 0 : TIERS.findIndex((t) => t.id === tier) + 1;
+  const pips = tier === null ? 0 : TIER_ORDER.indexOf(tier) + 1;
   return (
     <svg
       className={`rank-badge rank-badge--${size}`}

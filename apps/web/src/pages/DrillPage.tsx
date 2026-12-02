@@ -289,7 +289,7 @@ function Game({
   const cards = useMemo(() => shuffled(DECK.spots, round).slice(0, SESSION_LENGTH), [round]);
 
   function play() {
-    setRankBefore(rank.loading ? null : rank.snapshot);
+    setRankBefore(rank.loading ? null : rank.ratings.drill);
     setRound(Date.now());
     setAnswers([]);
     setPhase("playing");

@@ -1,12 +1,18 @@
-"""The rank (docs/rank-mvp.md): POST /rank/decisions records graded decisions, GET /rank says where you stand.
+"""The ratings (docs/rank-mvp.md): POST /rank/decisions records graded decisions, GET /rank says where you stand.
 
-The server stores what the web app tells it and computes the rank itself, from every stored decision,
-with app/rank.py (the same formula as apps/web/src/lib/rank.ts, held together by shared fixtures). Each
-user only ever sees and changes their own rows.
+There are two ratings, one per track (app/rank.py): `drill` (decisions against the solver) and `ranked` (the server-graded
+ranked sets). The server stores what the web app tells it and computes both itself, from the stored decisions, with the same
+formula as apps/web/src/lib/rank.ts (held together by shared fixtures). Each user only ever sees and changes their own rows.
 
-An upload is idempotent: the client makes each decision's id, and an id already stored (for that user) is
-left alone, so a retry after a dropped connection can never double count. The rank needs only recent
-history, so each account keeps its latest MAX_DECISIONS_PER_USER rows and older ones are pruned.
+The practice table's preflop hands ("table") count toward neither rating: Practice is for learning. An app that still sends
+them is accepted and they are ignored, so an older client's upload never fails.
+
+An upload is idempotent: the client makes each decision's id, and an id already stored (for that user) is left alone, so a
+retry after a dropped connection can never double count. The ratings need only recent history, so each account keeps its
+latest MAX_DECISIONS_PER_USER rows and older ones are pruned.
+
+The response keeps the Drill rating's fields at the top level, as the old single rank had them, so a web app deployed before
+the two ratings still reads it; the new app reads `tracks`.
 """
 
 import time
@@ -69,6 +75,7 @@ class NextTier(BaseModel):
 
 
 class RankSnapshot(BaseModel):
+    track: str
     tier: str | None
     form: float | None
     counted: int
@@ -77,19 +84,45 @@ class RankSnapshot(BaseModel):
     recent_form: list[float]
 
 
-def _snapshot(db: Session, user: UUID) -> RankSnapshot:
+def snapshot_for(db: Session, user: UUID, track: str) -> RankSnapshot:
+    """One of the user's ratings ("drill" or "ranked"), from the stored decisions of the source with that name."""
     rows = db.execute(
         select(DecisionRow.id, DecisionRow.source, DecisionRow.spot_id, DecisionRow.points, DecisionRow.decided_at)
-        .where(DecisionRow.user_id == user)
+        .where(DecisionRow.user_id == user, DecisionRow.source == track)
         .order_by(DecisionRow.decided_at, DecisionRow.id)
     ).all()
     decisions = [rank.Decision(r.source, r.spot_id, r.points, r.decided_at, str(r.id)) for r in rows]
-    return RankSnapshot(**rank.rank_snapshot(decisions))
+    return RankSnapshot(**rank.rating_snapshot(decisions, track))
+
+
+def prune_decisions(db: Session, user: UUID) -> None:
+    """Keeps an account's latest MAX_DECISIONS_PER_USER decisions (the rank needs only recent history). Used by both the
+    app's uploads and the decisions the server writes when it grades a ranked set."""
+    total = db.scalar(select(func.count()).select_from(DecisionRow).where(DecisionRow.user_id == user)) or 0
+    if total > MAX_DECISIONS_PER_USER:
+        oldest = db.execute(
+            select(DecisionRow.id)
+            .where(DecisionRow.user_id == user)
+            .order_by(DecisionRow.decided_at, DecisionRow.id)
+            .limit(total - MAX_DECISIONS_PER_USER)
+        ).scalars().all()
+        db.execute(delete(DecisionRow).where(DecisionRow.user_id == user, DecisionRow.id.in_(oldest)))
+
+
+class RatingsOut(RankSnapshot):
+    """The Drill rating's fields at the top level (for a web app from before there were two ratings), plus both."""
+
+    tracks: dict[str, RankSnapshot]
+
+
+def ratings_for(db: Session, user: UUID) -> RatingsOut:
+    both = {track: snapshot_for(db, user, track) for track in rank.TRACKS}
+    return RatingsOut(**both["drill"].model_dump(), tracks=both)
 
 
 @router.get("")
-def get_rank(user: UUID = Depends(current_user_id), db: Session = Depends(get_db)) -> RankSnapshot:
-    return _snapshot(db, user)
+def get_rank(user: UUID = Depends(current_user_id), db: Session = Depends(get_db)) -> RatingsOut:
+    return ratings_for(db, user)
 
 
 @router.post("/decisions")
@@ -97,14 +130,15 @@ def record_decisions(
     body: DecisionBatch,
     user: UUID = Depends(current_user_id),
     db: Session = Depends(get_db),
-) -> RankSnapshot:
-    """Stores the decisions it hasn't seen (by id) and returns the rank afterwards."""
+) -> RatingsOut:
+    """Stores the rated decisions it hasn't seen (by id) and returns both ratings afterwards."""
     if any(d.at > time.time() * 1000 + MAX_CLOCK_SKEW_MS for d in body.decisions):
         raise HTTPException(status_code=422, detail="A decision time is in the future.")
 
     first: dict[UUID, DecisionIn] = {}  # the same id twice in one batch: the first one wins
     for d in body.decisions:
-        first.setdefault(d.id, d)
+        if d.source in rank.SOURCE_WEIGHT:  # "table" (an older app's practice hands) is accepted and ignored
+            first.setdefault(d.id, d)
     rows = [
         {
             "user_id": user,
@@ -117,17 +151,10 @@ def record_decisions(
         }
         for d in first.values()
     ]
-    # ON CONFLICT DO NOTHING: a retry, or two uploads racing, cannot double count or fail.
-    db.execute(insert(DecisionRow).values(rows).on_conflict_do_nothing(index_elements=["user_id", "id"]))
+    if rows:
+        # ON CONFLICT DO NOTHING: a retry, or two uploads racing, cannot double count or fail.
+        db.execute(insert(DecisionRow).values(rows).on_conflict_do_nothing(index_elements=["user_id", "id"]))
 
-    total = db.scalar(select(func.count()).select_from(DecisionRow).where(DecisionRow.user_id == user)) or 0
-    if total > MAX_DECISIONS_PER_USER:
-        oldest = db.execute(
-            select(DecisionRow.id)
-            .where(DecisionRow.user_id == user)
-            .order_by(DecisionRow.decided_at, DecisionRow.id)
-            .limit(total - MAX_DECISIONS_PER_USER)
-        ).scalars().all()
-        db.execute(delete(DecisionRow).where(DecisionRow.user_id == user, DecisionRow.id.in_(oldest)))
+    prune_decisions(db, user)
     db.commit()
-    return _snapshot(db, user)
+    return ratings_for(db, user)

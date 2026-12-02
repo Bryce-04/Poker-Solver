@@ -11,6 +11,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 const wire = {
+  track: "drill",
   tier: "silver",
   form: 52.5,
   counted: 31,
@@ -45,28 +46,39 @@ describe("postDecisions", () => {
     });
   });
 
-  it("returns the server's rank in the app's own shape", async () => {
-    requestMock.mockResolvedValue({ status: 200, data: wire });
+  const drillShape = {
+    track: "drill",
+    tier: "silver",
+    form: 52.5,
+    counted: 31,
+    placement: { done: 20, needed: 20 },
+    next: { tier: "gold", formNeeded: 60 },
+    recentForm: [50, 52.5],
+  };
+  const rankedWire = { track: "ranked", tier: null, form: null, counted: 4, placement: { done: 4, needed: 20 }, next: null, recent_form: [] };
+
+  it("returns both ratings in the app's own shape from the server's `tracks`", async () => {
+    requestMock.mockResolvedValue({ status: 200, data: { ...wire, tracks: { drill: wire, ranked: rankedWire } } });
     expect(await postDecisions([decision])).toEqual({
       kind: "ok",
-      snapshot: {
-        tier: "silver",
-        form: 52.5,
-        counted: 31,
-        placement: { done: 20, needed: 20 },
-        next: { tier: "gold", formNeeded: 60 },
-        recentForm: [50, 52.5],
+      ratings: {
+        drill: drillShape,
+        ranked: { track: "ranked", tier: null, form: null, counted: 4, placement: { done: 4, needed: 20 }, next: null, recentForm: [] },
       },
     });
   });
 
-  it("accepts a rank that is still placing", async () => {
-    requestMock.mockResolvedValue({
-      status: 200,
-      data: { tier: null, form: null, counted: 4, placement: { done: 4, needed: 20 }, next: null, recent_form: [] },
-    });
+  it("still reads an older server's single flat rank, as the Drill rating, with an empty Ranked one", async () => {
+    requestMock.mockResolvedValue({ status: 200, data: { ...wire, track: undefined } });
     const res = await postDecisions([decision]);
-    expect(res).toMatchObject({ kind: "ok", snapshot: { tier: null, form: null, next: null } });
+    expect(res).toMatchObject({ kind: "ok", ratings: { drill: { track: "drill", tier: "silver", counted: 31 }, ranked: { track: "ranked", tier: null, counted: 0 } } });
+  });
+
+  it("accepts a rating that is still placing", async () => {
+    const placing = { ...rankedWire, track: "drill" };
+    requestMock.mockResolvedValue({ status: 200, data: { ...placing, tracks: { drill: placing, ranked: rankedWire } } });
+    const res = await postDecisions([decision]);
+    expect(res).toMatchObject({ kind: "ok", ratings: { drill: { tier: null, form: null, next: null } } });
   });
 
   it("says signed-out on a 401, error with the status on a 4xx/5xx, and network-error when it can't connect", async () => {
@@ -79,7 +91,18 @@ describe("postDecisions", () => {
   });
 
   it("treats a reply that isn't a rank as an error instead of trusting it", async () => {
-    for (const data of [{}, { ...wire, tier: "mythic" }, { ...wire, counted: "many" }, "oops", null]) {
+    const rankedOk = { ...wire, track: "ranked" };
+    const broken = [
+      {},
+      { ...wire, tier: "mythic" },
+      { ...wire, counted: "many" },
+      { tracks: { drill: wire } }, // no ranked rating
+      { tracks: { drill: { ...wire, tier: "mythic" }, ranked: rankedOk } },
+      { tracks: { drill: wire, ranked: { ...rankedOk, track: "casual" } } },
+      "oops",
+      null,
+    ];
+    for (const data of broken) {
       requestMock.mockResolvedValue({ status: 200, data });
       expect((await postDecisions([decision])).kind).toBe("error");
     }

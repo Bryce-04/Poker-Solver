@@ -46,9 +46,9 @@ def test_both_endpoints_need_sign_in():
     assert client.post("/rank/decisions", json={"decisions": [decision()]}).status_code == 401
 
 
-def test_a_new_account_is_unranked_and_placing(auth_headers):
-    snap = client.get("/rank", headers=auth_headers).json()
-    assert snap == {
+def placing(track):
+    return {
+        "track": track,
         "tier": None,
         "form": None,
         "counted": 0,
@@ -58,11 +58,24 @@ def test_a_new_account_is_unranked_and_placing(auth_headers):
     }
 
 
+def test_a_new_account_is_unranked_and_placing_in_both_ratings(auth_headers):
+    out = client.get("/rank", headers=auth_headers).json()
+    assert out["tracks"] == {"drill": placing("drill"), "ranked": placing("ranked")}
+
+
+def test_the_drill_rating_is_also_at_the_top_level_so_an_older_web_app_still_reads_it(auth_headers):
+    post([decision(i) for i in range(rank.PLACEMENT)], auth_headers)
+    out = client.get("/rank", headers=auth_headers).json()
+    flat = {k: v for k, v in out.items() if k != "tracks"}
+    assert flat == out["tracks"]["drill"] and flat["tier"] == "diamond" and flat["track"] == "drill"
+
+
 def test_recording_decisions_returns_the_new_rank_and_it_persists(auth_headers):
     res = post([decision(i) for i in range(rank.PLACEMENT)], auth_headers)
     assert res.status_code == 200
     snap = res.json()
     assert snap["tier"] == "diamond" and snap["form"] == 100.0 and snap["counted"] == rank.PLACEMENT
+    assert snap["tracks"]["ranked"]["counted"] == 0  # Drill decisions never touch the ranked rating
     assert client.get("/rank", headers=auth_headers).json() == snap
 
 
@@ -71,8 +84,8 @@ def test_the_stored_rank_matches_the_formula(auth_headers):
     items = [decision(i, verdict=("best", "good", "miss", "best")[i % 4]) for i in range(40)]
     post(items[:25], auth_headers)
     got = post(items[25:], auth_headers).json()
-    want = rank.rank_snapshot([rank.Decision(d["source"], d["spot_id"], d["points"], d["at"], d["id"]) for d in items])
-    assert got == want
+    decisions = [rank.Decision(d["source"], d["spot_id"], d["points"], d["at"], d["id"]) for d in items]
+    assert got["tracks"] == rank.ratings(decisions)
 
 
 def test_uploading_the_same_decisions_again_changes_nothing(auth_headers):
@@ -113,6 +126,7 @@ def test_one_account_never_sees_or_disturbs_anothers_decisions(auth_headers):
         {"verdict": "miss", "points": 1.0},
         {"verdict": "great"},
         {"source": "lesson"},
+        {"source": "ranked"},  # only the server writes these, when it grades a ranked set
         {"source": "table", "verdict": "good", "points": 0.5},  # the table has no middle grade
         {"spot_id": ""},
         {"spot_id": "has spaces"},
@@ -149,3 +163,25 @@ def test_an_account_keeps_only_its_latest_decisions(auth_headers, monkeypatch):
         assert conn.execute(text("SELECT count(*) FROM decisions WHERE spot_id LIKE 'b%'")).scalar() == 10
         assert conn.execute(text("SELECT count(*) FROM decisions WHERE spot_id IN ('a0','a9')")).scalar() == 0
         assert conn.execute(text("SELECT count(*) FROM decisions WHERE spot_id = 'a10'")).scalar() == 1
+
+
+# --- the practice table's hands are not rated --------------------------------------------------------
+
+
+def test_an_older_apps_practice_table_decisions_are_accepted_and_ignored(auth_headers):
+    table = [decision(i, source="table", verdict=("best", "miss")[i % 2]) for i in range(30)]
+    res = post(table, auth_headers)
+    assert res.status_code == 200  # an older client's upload never fails
+    out = res.json()
+    assert out["tracks"] == {"drill": placing("drill"), "ranked": placing("ranked")}  # counted for nothing
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM decisions")).scalar() == 0  # and not even stored
+
+
+def test_a_batch_of_drill_and_table_decisions_keeps_only_the_drill_ones(auth_headers):
+    items = [decision(i) for i in range(12)] + [decision(100 + i, source="table") for i in range(12)]
+    out = post(items, auth_headers).json()
+    assert out["tracks"]["drill"]["counted"] == 12
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM decisions WHERE source = 'drill'")).scalar() == 12
+        assert conn.execute(text("SELECT count(*) FROM decisions WHERE source = 'table'")).scalar() == 0

@@ -1,10 +1,13 @@
 // What the rank screens say (docs/rank-mvp.md 5). Pure functions over a RankSnapshot, so the wording and
 // the arithmetic are tested on their own and the components stay thin.
 
-import { TIERS, type RankSnapshot, type TierId } from "./rank";
+import { TIER_ORDER, tiersFor, type RankSnapshot, type TierId, type Track } from "./rank";
 
-export const tierLabel = (id: TierId): string => TIERS.find((t) => t.id === id)?.label ?? id;
-const tierIndex = (id: TierId): number => TIERS.findIndex((t) => t.id === id);
+export const tierLabel = (id: TierId): string => id.charAt(0).toUpperCase() + id.slice(1);
+const tierIndex = (id: TierId): number => TIER_ORDER.indexOf(id);
+
+/** What each rating is called on screen. */
+export const TRACK_LABEL: Record<Track, string> = { drill: "Drill", ranked: "Ranked" };
 const round1 = (x: number): number => Math.floor(x * 10 + 0.5) / 10;
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const points = (n: number): string => (n === 1 ? "1 point" : `${n} points`);
@@ -24,13 +27,14 @@ export interface TierProgress {
 /** Where you stand inside your tier, or null while you are still placing. */
 export function tierProgress(s: RankSnapshot): TierProgress | null {
   if (s.tier === null || s.form === null) return null;
+  const tiers = tiersFor(s.track);
   const idx = tierIndex(s.tier);
-  const next = TIERS[idx + 1];
+  const next = tiers[idx + 1];
   return {
     tier: s.tier,
     label: tierLabel(s.tier),
     form: s.form,
-    fraction: next ? clamp01((s.form - TIERS[idx].floor) / (next.floor - TIERS[idx].floor)) : 1,
+    fraction: next ? clamp01((s.form - tiers[idx].floor) / (next.floor - tiers[idx].floor)) : 1,
     toNext: next ? Math.max(0, round1(next.floor - s.form)) : null,
     nextLabel: next ? next.label : null,
   };

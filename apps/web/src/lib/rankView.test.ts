@@ -4,6 +4,7 @@ import { changeText, currentChange, describeChange, placingLeft, tierLabel, tier
 
 function snap(over: Partial<RankSnapshot> = {}): RankSnapshot {
   return {
+    track: "drill",
     tier: null,
     form: null,
     counted: 0,

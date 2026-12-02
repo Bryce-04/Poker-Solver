@@ -33,7 +33,7 @@ dependency, checked against the project's public JWKS keys -- only
 only ever touches the caller's own spots (`SpotRow.created_by`). A spot
 that's missing, someone else's, or ownerless is the same 404 to
 PATCH/DELETE. Rows saved before auth have no owner and are deliberately
-left in place, listed for no one. The `spots`, `lesson_progress` and `decisions` tables are managed by Alembic
+left in place, listed for no one. The `spots`, `lesson_progress`, `decisions` and `ranked_sets` tables are managed by Alembic
 (`apps/api/migrations`), not `create_all`. `apps/api` is deployed on
 Render, `DATABASE_URL` points at Supabase; an Android build (Capacitor,
 `apps/web/android/`) has a real app icon/splash and runs end-to-end
@@ -277,34 +277,69 @@ one usage limit**. One PR per phase.
   - deploying (Render needs migration `0004`);
   - a real-device check.
 
-**Rank (proposed; built on branch `rank-mvp-design`, not merged; spec `docs/rank-mvp.md`)**: a rating of decision
-quality against the solver, never chips. Every graded Drill answer (weight 1) and practice-table decision (weight
-0.5, graded against the charts) is a decision; form is the weighted average of the last 50 counted, 20 place you,
-five tiers with a 3-point demotion buffer, one counted answer per spot per UTC day.
-- **The formula is in two languages that must change together**: `apps/api/app/rank.py` and
-  `apps/web/src/lib/rank.ts`. Both run `apps/web/src/data/rank.fixtures.json` (13 cases). Tier floors (45 / 60 /
-  75 / 88) come from `apps/api/scripts/rank_calibration.py` over the real Drill deck and the table's close calls; re-run it if the deck or
-  the grading changes.
-- **Storage**: table `decisions` (migration `0005`, primary key `(user_id, id)` with a client-made id, so a retried
-  upload can't double count) behind `POST /rank/decisions` (batches of 50, idempotent, points must match the
-  verdict, no times in the future, 2,000 rows kept per account) and `GET /rank` (`app/routes/rank.py`). The server
-  computes the rank from every stored row on each read. Deploys run `alembic upgrade head` (Dockerfile CMD), so
-  `0005` migrates itself.
-- **The app records on the device first** (`lib/decisionLog.ts`): a guest log the account claims at its first
-  sync, batches of 50, each marked done as it lands. Syncs run one at a time with at most one follow-up queued.
-  `lib/useRecordDecision.ts` is called from `DrillPage` and `PracticeTable`. `localRank` caches until the stored
-  log changes. `SyncResult.reason` says why a sync failed (`offline`, or `signed-out` for a rejected sign-in).
-- **The UI**: `components/Rank/` (`RankBadge` a shield per tier, `RankCard` on the Train hub, `RankChip` on the
-  Drill's start, `RankChange` on its summary), `lib/useRank.ts` (live: the device's count signed out, the server's
-  rank signed in, a placeholder while it loads) and `lib/rankView.ts` (the wording and arithmetic, pure). Not
-  built on purpose: an in-play ticker (see `docs/decisions.md`).
-- **Train is the first tab and `/` opens it** on phones and desktop (`lib/navigation.ts`), so the order is Train,
-  Solve, Coach, Ranges, Library. A test that lists "all links" must scope to the tab bar now.
-- **A test that mocks `lib/api`** and renders the Drill, the practice table or the Train hub must also mock
-  `fetchRank` and `postDecisions` (`PracticeTable.test.tsx` and `TrainPage.test.tsx` do), or a background sync
-  runs against an unset mock.
-- **Verified** with `pnpm check:web` and an 18-check run in Chrome against the real API and a local database.
-  **Not done**: a real-phone check and user testing.
+**Ratings: Drill and Ranked (the single "Rank" merged to `main` in PR #46; split into two ratings on branch `ranked-6max`,
+not merged; specs `docs/rank-mvp.md` and `docs/ranked-6max.md`)**: two separate ratings of decision quality, never chips.
+- **`drill`**: flop, turn and river decisions graded against the solver (the Drill, and the practice table's postflop
+  steps), source `drill`, weight 1. **`ranked`**: preflop decisions in ranked sets, dealt and graded by the server against the
+  charts, source `ranked`, weight 1. **The practice table's preflop hands count for neither** (Practice is for learning,
+  Ranked is the test): the formula ignores source `table`, the app no longer records it, and `POST /rank/decisions` accepts
+  and drops it so an older app's upload never fails.
+- **Why two**: the same skill scores differently on each (`apps/api/scripts/rank_calibration.py`: random play scores ~33 on
+  the Drill and ~41 on ranked; playing the solver's own mix scores ~82 on the Drill because it mixes, and 100 on ranked, which
+  has one right answer), so one scale would mean different things; they test different skills; and only ranked is graded by the
+  server, so only it can ever feed a public board.
+- **Each rating**: form is the weighted average of the last 50 counted decisions, 20 place you, five tiers with a 3-point
+  demotion buffer, one counted answer per spot **per source** per UTC day. **Each has its own tier floors**: Drill 45 / 60 / 75 / 88,
+  Ranked 55 / 68 / 80 / 90 (`TIERS_BY_TRACK`); re-run the calibration if the deck, the ranked pool or the grading changes.
+- **The formula is in two languages that must change together**: `apps/api/app/rank.py` (`rating_snapshot(decisions, track)`,
+  `ratings`) and `apps/web/src/lib/rank.ts` (`ratingSnapshot`, `ratingsOf`). Both run `apps/web/src/data/rank.fixtures.json`
+  (26 cases, 10 of them ranked), which `apps/api/scripts/make_rank_fixtures.py` writes (a test fails if it drifts).
+- **Storage**: table `decisions` (migration `0005`, primary key `(user_id, id)` with a client-made id, so a retried upload
+  can't double count) behind `POST /rank/decisions` (batches of 50, idempotent, points must match the verdict, no times in the
+  future, 2,000 rows kept per account) and `GET /rank` (`app/routes/rank.py`), which returns **both** ratings as `tracks` **and** keeps
+  the Drill rating's fields at the top level, so a web app deployed before the split still reads it. Deploys run
+  `alembic upgrade head` (Dockerfile CMD), so migrations apply themselves.
+- **The app records on the device first** (`lib/decisionLog.ts`): a guest log the account claims at its first sync, batches of
+  50, each marked done as it lands. Syncs run one at a time with at most one follow-up queued. `lib/useRecordDecision.ts` is
+  called from `DrillPage` and the practice table's flop steps (Drill decisions only). `localRatings` caches until the stored log
+  changes and can only know the Drill rating: ranked decisions are server-side. `SyncResult.reason` says why a sync failed.
+- **The UI**: `components/Rank/` (`RankBadge` a shield per tier, `RankCard` on the Train hub with **Ranked first and the Drill
+  second, each with its own button and its own states** (Ranked says it needs an account, or a connection, when it can't be
+  known), `RankChip` on the Drill's start, `RankChange` for a session or a ranked set), `lib/useRank.ts` (`ratings`, live) and
+  `lib/rankView.ts` (the wording and arithmetic, pure; `tierProgress` uses the snapshot's own track's floors). Not built on
+  purpose: an in-play ticker (see `docs/decisions.md`).
+- **Train is the first tab and `/` opens it** on phones and desktop (`lib/navigation.ts`), so the order is Train, Solve, Coach,
+  Ranges, Library. A test that lists "all links" must scope to the tab bar now.
+- **A test that mocks `lib/api`** and renders the Drill, the practice table or the Train hub must also mock `fetchRank` and
+  `postDecisions` (and, for the Train hub, `fetchRankedRating` and `listRankedSets`), or a background sync runs against an unset mock.
+- **Verified** with `pnpm check:web`, and real-browser runs against the real API and a local database (the signed-in rating
+  flows; the whole ranked flow). **Not done**: a real-phone check and user testing.
+
+**Ranked 6-max (proposed; built on branch `ranked-6max`, not merged; spec `docs/ranked-6max.md`; ownership
+`docs/ranked-table-handoff.md`)**: a timed set of 15 close-call preflop decisions, the server dealing and grading.
+- **The server holds the truth.** `POST /ranked/sets` deals (no answers in it), `POST /ranked/sets/{id}/submit` grades,
+  writes the decisions as `source: "ranked"` (ids from `uuid5(set id, index)`, so a retry can't double count), and refuses a
+  second submit, an expired set, someone else's set, a bad action, a duplicate, and a set answered faster than a person can.
+  `POST /rank/decisions` still refuses `ranked`. Also `GET /ranked/sets/{id}` (resume), `GET /ranked/sets` (history) and
+  `GET /ranked/rating`. Table `ranked_sets` (migration `0006`). Code: `app/ranked.py` (pure: pool, grader, dealer),
+  `app/routes/ranked.py`.
+- **Two graders of one chart.** The web's `nodeFor` / `isCloseCall` and `app/ranked.py` both run
+  `apps/web/src/data/ranked-pool.fixtures.json` (1,314 spots; `python scripts/make_ranked_pool.py` regenerates it). Change the
+  charts, `neighbours` or the close-call rule on BOTH sides and regenerate, or CI fails. The server builds its chart data from
+  `app.reference_charts` / `app.preflop_ranges` (the same functions the `make_*` scripts use); tests check it equals the JSON the
+  web app ships.
+- **The formula** has `ranked` as its own rating (source `ranked`, weight 1.0, its own tier floors; see the paragraph above) and
+  dedupes the once-a-day rule per source. `POST /ranked/sets/{id}/submit` returns `ranked_before` and `ranked_after`.
+- **The app** (`pages/train/RankedTable.tsx`, `RankedReview.tsx`; `?ranked=1`; a card on the Train hub): the calls are in
+  `lib/api.ts`; `lib/rankedClock.ts` is the shot clock as arithmetic (15 s + a 30 s bank, a timeout is a miss, `resumeClock`
+  doesn't refill the bank); `lib/rankedHeld.ts` keeps the answers on the device. It never records a ranked decision itself, and
+  shows no right or wrong until the end. `Felt` and `Feedback` live in `pages/train/tableParts.tsx` (extracted from
+  `PracticeTable.tsx`, no behaviour change).
+- **Phone layout is part of it**: the clock is pinned under the top bar, the answers are one row above the tab bar, the table
+  is small; an end-to-end check measures that nothing needs scrolling and nothing covers the hole cards.
+- **A test that mocks `lib/api` and renders the Train hub** also needs `fetchRankedRating` and `listRankedSets` (the ranked
+  screen loads them).
+- **Not built:** the leaderboard, promotion sets, postflop spots. **Not verified:** a real phone, first-time users.
 
 **Coach chat (2026-11-05)**: `POST /coach/chat` streams the same grounded coach (SSE `delta` /
 `done` / `fallback` / `error` events; on any failure before the first word the reply is the app's own
@@ -705,6 +740,8 @@ python services/solver/benchmarks/bench_trainer.py            # timings; --refer
 PYTHONPATH=apps/api python services/solver/benchmarks/sweep_dcfr.py   # DCFR parameter sweep
 python apps/api/scripts/compare_bet_menus.py                  # what a custom bet menu costs
 cd apps/api && python scripts/rank_calibration.py             # where simulated players land on the rank (sets the tier floors)
+cd apps/api && python scripts/make_rank_fixtures.py           # rewrite the rating formula's shared test cases (apps/web/src/data/rank.fixtures.json)
+cd apps/api && python scripts/make_ranked_pool.py             # rewrite the ranked pool's parity fixture (apps/web/src/data/ranked-pool.fixtures.json)
 python services/solver/benchmarks/bench_joint.py              # joint turn+river sizes/timings; --accuracy for the sampling error
 ```
 `apps/api` requires a reachable `DATABASE_URL` even to run `pytest
