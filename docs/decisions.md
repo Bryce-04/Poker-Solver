@@ -6,6 +6,32 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — Practice table: deal the spot first, so about half the hands are plays
+
+Status: **proposed** (a request after playing it: "an obvious-fold simulator").
+
+**The problem, measured.** Dealing random tables and keeping the close calls left only 38% of hands as plays (34% first in, 45%
+defending), and a hand you played was re-raised only 7% of the time, so most hands were a fold or ended in folds.
+
+**What.** `dealHand` now deals the spot first (`dealScenario` in `lib/practiceTable.ts`): it picks first-in or defending, then the
+right answer (50% fold; the other 50% a raise when first in, half call and half 3-bet when defending), then a hand from that
+group of close calls, then deals the bots to fit. The close-call groups come straight from the chart data (`closeSpots`: 801
+spots, 245 first in and 556 defending, checked in a test against an independent count through `isCloseCall`), so nothing is
+searched for any more: 0.05 ms a hand, about twice as fast as before, and every spot is reachable (97%+ in 40,000 deals).
+Result: **49 to 52% plays in every mode**, with calls and raises both common when defending.
+
+**Making a play go on.** The bots still answer from the charts for whatever they hold; only what they hold is chosen so a played
+hand is met. When you open, one seat behind you is dealt a 3-bet hand 40% of the time and a calling hand 35% of the time; when you
+defend, the opener is dealt a 4-bet hand 30% of the time and a call-a-3-bet hand 30% of the time. Afterwards a hand you play meets
+a re-raise **30%** of the time (was 7%; 41% when you open) and ends in folds right away 22% of the time. This changes how often
+you meet each decision, not how any bot plays. The earlier random dealing is still there (`closeCallsOnly = false`) for tests.
+
+**Not changed.** The decisions after your first one (facing a 3-bet or a 4-bet) are not filtered for being close calls; they follow
+from your hand and the bot's. `rank_calibration.py` still draws table spots uniformly, not 50/50, so its table numbers are a little
+off for the new mix (a random guesser scores about 38 on the table either way).
+
+---
+
 ## 2026-12-02 — "Continue: see the flop" no longer deals a new hand when there is no flop
 
 Status: **proposed** (a bug found on a phone).
