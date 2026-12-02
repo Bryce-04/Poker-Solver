@@ -6,6 +6,9 @@ not). The team has **not agreed to it yet**: ranked play was already on their pl
 (`docs/decisions.md`), so it needs a yes from the people who own the Train tab (wendling, Bryce) before it
 merges. It is on its own branch, so going back to `main` costs nothing.
 
+The next piece, a ranked mode for the 6-max table with server-graded sets and a leaderboard, is designed in
+`docs/ranked-6max.md` (who owns which files: `docs/ranked-table-handoff.md`).
+
 Audience: anyone (or any Claude Code session) implementing it. Read this whole file and `CLAUDE.md`
 first. One PR per phase (§9).
 
