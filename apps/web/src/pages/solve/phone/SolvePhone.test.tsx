@@ -664,8 +664,11 @@ describe("phone Solve -- the result", () => {
     const user = userEvent.setup();
     render(<WithShell onTitle={onTitle} onAccount={() => {}} />);
     await reachResult(user);
-    expect(onTitle).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: "BB's flop strategy", backLabel: "Back to setup" }),
+    // The title is set in an effect after the result renders, so wait for it (this raced on a busy machine).
+    await waitFor(() =>
+      expect(onTitle).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: "BB's flop strategy", backLabel: "Back to setup" }),
+      ),
     );
     onTitle.mock.lastCall?.[0].onBack();
     expect(await screen.findByRole("heading", { name: "Ready to solve" })).toBeInTheDocument();
