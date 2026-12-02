@@ -177,7 +177,7 @@ a rule against real players: every generated lesson says so. "Up next" is rule-b
 practice table** (`pages/train/PracticeTable.tsx`, engine `lib/practiceTable.ts`): preflop-first, only close calls (a neighbouring hand on the grid gets a different answer; `isCloseCall`), the bots
 play the reference charts and every decision is graded against them (data in
 `apps/web/src/data/preflop-pairs.json`, regenerate with `python apps/api/scripts/make_preflop_pairs.py`;
-a test fails if it drifts). Not a solver; see `docs/decisions.md`, which also lists what's planned next
+a test fails if it drifts). Not a solver for the preflop part; a single-raised pot that reaches a flop continues on a solved flop from the flop library (`lib/flopLibrary.ts`, `pages/train/FlopStep.tsx`, graded by the Drill's rule and counted as a Drill decision; a **Flops** chip skips the preflop). See `docs/decisions.md`, which also lists what's planned next
 (generated lessons, postflop practice, ranked play, opponent types). Ranked play is now built on the
 `rank-mvp-design` branch; see the Rank paragraph below.
 
@@ -695,6 +695,7 @@ cd services/solver && python -m poker_solver.kuhn_spike      # Stage 1 toy CFR s
 cd apps/api && python scripts/make_drill_deck.py             # regenerate the Poker Drill deck (~1 min)
 cd apps/api && python scripts/make_open_ranges.py            # regenerate the Train tab's opening-range data
 cd apps/api && python scripts/make_preflop_pairs.py          # regenerate the practice table's preflop data
+cd apps/api && python scripts/make_flop_library.py              # regenerate the flop library (every hand, 24 flops, 3 matchups; ~3 min)
 pytest services/solver                                       # from repo root, or `pytest` from within services/solver
 pytest services/solver/tests/test_range_cfr.py                # the live solver's theory + regression tests
 pytest services/solver/tests/test_range_cfr_matches_reference.py  # the trainer vs its frozen pre-speed-up copy

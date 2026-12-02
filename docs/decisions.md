@@ -6,6 +6,59 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-01 — Practice table: continue to the flop, and a Flops mode
+
+Status: **proposed** (step 2 of adding postflop to Train and Rank; builds on the flop library entry below).
+
+**What.** A single-raised pot that reaches a flop the library has solved (BTN, CO or SB opening against the BB, either
+you opening and the BB calling, or you calling the open) now continues: the preflop feedback offers "Continue: see the
+flop". `lib/flopLibrary.ts` loads that matchup's file on demand (each is its own chunk of 98 to 182 KB gzipped, not in
+the main bundle), picks a solved board that fits your two cards, and builds a `DrillSpot` for your exact hand from the
+library's row. Out of position you act first; in position the bot's first action is **drawn from its own strategy for its
+actual cards** (never a jam, since the Drill's "facing a bet" wording only prices the three sizes), so you face a check or
+a bet that the solver would really make with that hand. `pages/train/FlopStep.tsx` shows the board, the choices, and the
+solver's mix for your hand after you answer.
+
+**Grading and rank.** The Drill's own rule (`gradeAction`: best at >= 40% or the top action, good at 10 to 40%, else a
+miss). It is real solver output, so it is recorded as a **Drill decision (weight 1, 1 / 0.5 / 0)** with a spot id
+`flop:<matchup>:<board>:<node>:<hand>`; no server change was needed, and the once-per-day-per-spot rule applies. The
+preflop answer before it still counts as a table decision at 0.5.
+
+**Close calls on the flop.** Like the preflop, the dealer prefers a flop where the answer is mixed (the top action is
+played under 75% of the time, `CLOSE_TOP`), trying the library's boards in random order; when none of the boards makes
+this hand a mixed decision, any fitting board is used, so a hand is never dropped. The "Flops" chip (`?practice=flop`)
+skips the preflop altogether: random matchup, random hands from the two ranges, a board that fits.
+
+**Limits.** Single-raised pots only (a 3-bet or 4-bet pot ends at the flop as before); one flop decision, then the next
+hand (no turn or river yet); ranges are the app's approximate reference charts; 24 flops per matchup, so a flop repeats
+across a long session (the rank's once-per-day rule keeps that from farming). Hands that are not live combos of a
+range cannot be dealt a flop (the preflop charts and the library's ranges are both the same reference charts, so a hand
+that gets here is in them). Tests: `lib/flopLibrary.test.ts`, `lib/practiceTable.test.ts`, `pages/train/PracticeTable.test.tsx`.
+
+---
+
+## 2026-12-01 — Flop library: every hand on 24 flops, three matchups
+
+Status: **proposed** (step 1 of adding postflop to Train and Rank; data only, nothing reads it yet).
+
+**Why.** The Drill deck is 72 spots (six dealt hands per board, one matchup), so the rank partly measures knowing
+the deck, and the practice table cannot continue a hand past the flop (a live solve takes 13 to 52 s on Render).
+
+**What.** `apps/api/scripts/make_flop_library.py` solves 24 flops (the Drill's 12 plus 12 more) for BB vs BTN, BB vs
+CO and SB vs BB (single-raised, 100bb; SB opens so the pot is 5.0 with no dead money, and the SB acts first) and
+stores the solver's mix for EVERY live combo of both players at the first flop decisions: the out-of-position
+player's root, the in-position player after a check, and in position facing each bet size. That is enough to deal any
+hand onto a solved flop and to draw a bot's first action from its own strategy for its actual cards. One file per
+matchup in `apps/web/src/data/flop-library/` (0.75 to 1.3 MB each, about 160 KB gzipped for BTN; whole percents, since
+grading only looks at 10% and 40%); load lazily, never in the main bundle. All 72 solves reach the 0.5%-of-pot
+target. Tests: `apps/api/tests/test_flop_library_data.py` (shape, distributions, every bet has a facing node, and one
+board re-solved against what is shipped).
+
+**Not yet.** Reading it from the web app, continuing the practice table past the flop, counting it toward rank, turn
+and river, and a 3-bet pot (that needs range choices from the team).
+
+---
+
 ## 2026-12-01 — Practice table: only close calls
 
 Status: **proposed**.

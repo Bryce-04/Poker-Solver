@@ -121,3 +121,49 @@
 .practice__summary {
   margin-top: 4px;
 }
+
+/* The flop step: the board, and the solver's mix for the hand. */
+.pt-board {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.pt-mix {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pt-mix li {
+  display: grid;
+  grid-template-columns: minmax(96px, 38%) 1fr 3.2em;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.pt-mix li[data-picked] .pt-mix__label {
+  font-weight: 700;
+}
+
+.pt-mix__bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-3, rgba(127, 127, 127, 0.2));
+  overflow: hidden;
+}
+
+.pt-mix__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #6d5bd0);
+}
+
+.pt-mix__pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
