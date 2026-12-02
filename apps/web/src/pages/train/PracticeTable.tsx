@@ -5,9 +5,9 @@ import {
   MATCHUP_IDS,
   dealFlop,
   followUp,
-  hasTurnLibrary,
+  hasNextLibrary,
   loadLibrary,
-  loadTurnLibrary,
+  loadNextLibrary,
   randomFlop,
   type FlopDeal,
   type FlopLibrary,
@@ -127,24 +127,25 @@ export function PracticeTable({
       .then((deal) => showFlop(deal, token, filter));
   }
 
-  // The turn library for the flop on screen is fetched as soon as the flop shows, so that when you answer, the next street
-  // is already known to exist (and "Continue" is only offered when it does).
-  const turns = useRef<FlopLibrary | null>(null);
+  // The library for the street after the one on screen is fetched as soon as it shows, so that when you answer, the next
+  // street is already known to exist (and "Continue" is only offered when it does).
+  const nextLibrary = useRef<FlopLibrary | null>(null);
   const shownMatchup = flop?.status === "ready" ? flop.deal.setup.matchup : null;
+  const shownLength = flop?.status === "ready" ? flop.deal.spot.board.length : 0;
   useEffect(() => {
-    turns.current = null;
-    if (shownMatchup && hasTurnLibrary(shownMatchup)) {
+    nextLibrary.current = null;
+    if (shownMatchup && hasNextLibrary(shownMatchup, shownLength)) {
       let live = true;
-      loadTurnLibrary(shownMatchup)
+      loadNextLibrary(shownMatchup, shownLength)
         .then((lib) => {
-          if (live) turns.current = lib;
+          if (live) nextLibrary.current = lib;
         })
         .catch(() => {});
       return () => {
         live = false;
       };
     }
-  }, [shownMatchup]);
+  }, [shownMatchup, shownLength]);
 
   function startRandomFlop() {
     const token = ++latest.current;
@@ -216,7 +217,7 @@ export function PracticeTable({
             key={flop.deal.spot.id}
             deal={flop.deal}
             onGraded={flopGraded}
-            followUp={(action) => followUp(flop.deal, action, rng, turns.current)}
+            followUp={(action) => followUp(flop.deal, action, rng, nextLibrary.current)}
             onContinue={(turn) => {
               latest.current++;
               setFlop({ status: "ready", deal: turn });

@@ -61,41 +61,58 @@ def live(weights: dict[str, float]) -> dict[str, float]:
     return {k: v for k, v in weights.items() if v > 1e-6}
 
 
-def draw_turn(flop: tuple[str, ...], name: str) -> str:
-    rng = random.Random(f"{' '.join(flop)}|{name}")
-    taken = set(flop)
+def draw_card(board: tuple[str, ...], name: str) -> str:
+    """The next street's card for a board and the line played on it: seeded, so the same code gives the same library."""
+    rng = random.Random(f"{' '.join(board)}|{name}")
+    taken = set(board)
     deck = [r + s for r in "AKQJT98765432" for s in "shdc" if r + s not in taken]
     return rng.choice(deck)
 
 
-def solve_turn(flop_text: str, name: str, flop_trainer: RangeCfrTrainer, pot: float, stack: float) -> dict:
-    flop = flop_text.split()
-    turn = draw_turn(tuple(flop), name)
-    narrowed0, narrowed1 = (live(r) for r in flop_trainer.posterior_ranges(LINES[name]))
-    new_pot, new_stack = after_line(LINES[name], pot, stack)
-    board = tuple(parse_card(c) for c in [*flop, turn])
+def solve_street(
+    board: list[str], range0: dict, range1: dict, pot: float, stack: float, max_iterations: int = MAX_ITERATIONS
+) -> tuple[RangeCfrTrainer, dict]:
+    """Solves one street with the given ranges and returns the trainer (so the next street can narrow from it) and the
+    first-decision nodes for every live combo. Shared by the turn and river libraries."""
     trainer = RangeCfrTrainer(
         RangeSpotConfig(
-            board=board, pot_bb=new_pot, effective_stack_bb=new_stack, range0=narrowed0, range1=narrowed1
+            board=tuple(parse_card(c) for c in board),
+            pot_bb=pot,
+            effective_stack_bb=stack,
+            range0=range0,
+            range1=range1,
         )
     )
-    exploitability = trainer.train_until(TARGET_EXPLOITABILITY_PCT, MAX_ITERATIONS)
+    exploitability = trainer.train_until(TARGET_EXPLOITABILITY_PCT, max_iterations)
     root_actions, _ = trainer.average_strategy(())
     nodes = {"root": rows(trainer, (), 0), "check": rows(trainer, ("check",), 1)}
     for action in root_actions:
         if action.startswith("bet_") or action == "all_in":
             nodes[action] = rows(trainer, (action,), 1)
-    return {
-        "flop": flop,
-        "board": [*flop, turn],
-        "line": name,
-        "potBb": round(new_pot, 3),
-        "stackBb": round(new_stack, 3),
+    return trainer, {
+        "board": board,
+        "potBb": round(pot, 3),
+        "stackBb": round(stack, 3),
         "exploitabilityPct": round(float(exploitability), 3),
         "oop": [combo_key(c) for c in trainer.combos[0]],
         "ip": [combo_key(c) for c in trainer.combos[1]],
         "nodes": nodes,
     }
+
+
+def solve_turn_with_trainer(
+    flop_text: str, name: str, flop_trainer: RangeCfrTrainer, pot: float, stack: float
+) -> tuple[RangeCfrTrainer, dict]:
+    flop = flop_text.split()
+    turn = draw_card(tuple(flop), name)
+    narrowed0, narrowed1 = (live(r) for r in flop_trainer.posterior_ranges(LINES[name]))
+    new_pot, new_stack = after_line(LINES[name], pot, stack)
+    trainer, record = solve_street([*flop, turn], narrowed0, narrowed1, new_pot, new_stack)
+    return trainer, {"flop": flop, "line": name, **record}
+
+
+def solve_turn(flop_text: str, name: str, flop_trainer: RangeCfrTrainer, pot: float, stack: float) -> dict:
+    return solve_turn_with_trainer(flop_text, name, flop_trainer, pot, stack)[1]
 
 
 def main() -> None:

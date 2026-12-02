@@ -3,13 +3,17 @@ import {
   CLOSE_TOP,
   MATCHUP_IDS,
   dealFlop,
+  dealRiver,
   dealTurn,
   followUp,
+  hasNextLibrary,
   hasTurnLibrary,
   loadLibrary,
+  loadRiverLibrary,
   loadTurnLibrary,
   matchupFor,
   randomFlop,
+  type FlopDeal,
   type FlopLibrary,
   type FlopSetup,
 } from "./flopLibrary";
@@ -301,7 +305,7 @@ describe("following a hand to the turn", () => {
     expect(turn.story).toMatch(/small bet/);
     const i = entry.oop.findIndex((k) => norm(k.slice(0, 2), k.slice(2)) === norm(heroCards[0], heroCards[1]));
     expect(turn.spot.mix).toEqual(Object.fromEntries(entry.nodes.root.actions.map((a, k) => [a, entry.nodes.root.p[i][k] / 100])));
-    expect(followUp(turn!, "check", mulberry32(1), turns).kind).toBe("end"); // the river is not dealt yet
+    expect(turn!.spot.board).toHaveLength(4);
   });
 
   it("gives back no turn when the hand cannot be on it: no such line, or a card it holds is the turn", async () => {
@@ -313,3 +317,99 @@ describe("following a hand to the turn", () => {
     expect(dealTurn(turns, clash, "check-check", mulberry32(1))).toBeNull();
   });
 });
+
+describe("following a hand to the river", () => {
+  let turns: FlopLibrary;
+  let rivers: FlopLibrary;
+  beforeAll(async () => {
+    turns = await loadTurnLibrary("btn-bb");
+    rivers = await loadRiverLibrary("btn-bb");
+  });
+
+  /** Plays a random BTN vs BB hand along check / call each street, as far as the libraries let it go. */
+  async function play(seed: number) {
+    const l = await lib("btn-bb");
+    const deals: FlopDeal[] = [];
+    let deal: FlopDeal | null = null;
+    for (let s = seed; !deal && s < seed + 50; s++) {
+      const d = randomFlop(l, mulberry32(s));
+      if (d && d.setup.matchup === "btn-bb") deal = d;
+    }
+    while (deal) {
+      deals.push(deal);
+      const action = deal.heroIsOop || deal.spot.situation === "facing_check" ? "check" : "call";
+      const next = followUp(deal, action, mulberry32(seed * 7 + deals.length), deal.spot.board.length === 3 ? turns : rivers);
+      deal = next.kind === "next" ? next.turn : null;
+    }
+    return deals;
+  }
+
+  it("has a river library for btn-bb only, three flop lines times three turn lines on each of 24 flops", async () => {
+    expect(hasNextLibrary("btn-bb", 3)).toBe(true);
+    expect(hasNextLibrary("btn-bb", 4)).toBe(true);
+    expect(hasNextLibrary("btn-bb", 5)).toBe(false);
+    expect(hasNextLibrary("co-bb", 4)).toBe(false);
+    expect(rivers.boards).toHaveLength(216);
+    expect(rivers.worstExploitabilityPct).toBeLessThanOrEqual(0.5 + 1e-9);
+    const lines = new Set(["check-check", "bet_small-call", "bet_medium-call"]);
+    for (const b of rivers.boards) {
+      expect(b.board).toHaveLength(5);
+      expect(lines.has(b.flopLine!) && lines.has(b.line!)).toBe(true);
+      // The river follows a turn the turn library has, on the same flop and flop line.
+      expect(turns.boards.some((x) => x.line === b.flopLine && x.flop!.join() === b.flop!.join() && x.board.join() === b.board.slice(0, 4).join())).toBe(true);
+    }
+    await expect(loadRiverLibrary("co-bb")).rejects.toThrow();
+  });
+
+  it("the pot and stacks are what both lines leave: a bet and a call each put in a share of the pot", () => {
+    const at = (flopLine: string, line: string) => rivers.boards.find((b) => b.flopLine === flopLine && b.line === line)!;
+    expect([at("check-check", "check-check").potBb, at("check-check", "check-check").stackBb]).toEqual([5.5, 97.5]);
+    expect([at("bet_small-call", "bet_small-call").potBb, at("bet_small-call", "bet_small-call").stackBb]).toEqual([12.375, 94.062]);
+    expect(at("check-check", "bet_medium-call").potBb).toBe(5.5 + 2 * 0.75 * 5.5);
+  });
+
+  it("a hand that checks and calls its way along reaches a river with the same two cards and a story of both lines", async () => {
+    let reached = 0;
+    for (let seed = 1; seed <= 400 && reached < 3; seed++) {
+      const deals = await play(seed);
+      if (deals.length < 3) continue;
+      reached++;
+      const [flop, turn, river] = deals;
+      expect(river.spot.board).toHaveLength(5);
+      expect(river.spot.board.slice(0, 4)).toEqual(turn.spot.board);
+      expect(turn.spot.board.slice(0, 3)).toEqual(flop.spot.board);
+      expect([river.spot.hand, turn.spot.hand]).toEqual([flop.spot.hand, flop.spot.hand]);
+      expect(river.story).toMatch(/flop/);
+      expect(river.story).toMatch(/turn/);
+      expect(river.spot.potBb).toBeGreaterThanOrEqual(turn.spot.potBb);
+      // The river is the last street: nothing is dealt after it.
+      expect(followUp(river, "check", mulberry32(1), null)).toMatchObject({ kind: "end", text: "That was the last street practice deals." });
+    }
+    expect(reached).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("deals the strategy for that exact hand, and gives back no river when the line or the cards do not fit", async () => {
+    const entry = rivers.boards.find((b) => b.flopLine === "check-check" && b.line === "check-check")!;
+    const turnEntry = turns.boards.find((b) => b.line === "check-check" && b.board.join() === entry.board.slice(0, 4).join())!;
+    const heroCards = keyOf(entry.oop.find((k) => !turnEntry.board.includes(k.slice(0, 2)) && !turnEntry.board.includes(k.slice(2)) && !entry.board.includes(k.slice(0, 2)) && !entry.board.includes(k.slice(2)))!);
+    const villainCards = keyOf(entry.ip.find((k) => ![...entry.board, ...heroCards].some((c) => k.includes(c)))!);
+    const setup: FlopSetup = { matchup: "btn-bb", heroSeat: "BB", villainSeat: "BTN", heroCards, villainCards };
+    const turnDeal = dealTurn({ ...turns, boards: [turnEntry] }, await anyFlopDeal(turnEntry.flop!, setup), "check-check", mulberry32(1));
+    expect(turnDeal).not.toBeNull();
+    const river = dealRiver(rivers, turnDeal!, "check-check", mulberry32(2))!;
+    expect(river.spot.board).toEqual(entry.board);
+    const i = entry.oop.findIndex((k) => norm(k.slice(0, 2), k.slice(2)) === norm(heroCards[0], heroCards[1]));
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(river.spot.mix).toEqual(Object.fromEntries(entry.nodes.root.actions.map((a, k) => [a, entry.nodes.root.p[i][k] / 100])));
+    expect(dealRiver(rivers, turnDeal!, "bet_large-call", mulberry32(2))).toBeNull();
+  });
+});
+
+const keyOf = (k: string): [string, string] => [k.slice(0, 2), k.slice(2)];
+
+/** A flop deal on exactly this flop for these two hands, built from the flop library. */
+async function anyFlopDeal(flop: string[], setup: FlopSetup): Promise<FlopDeal> {
+  const l = await lib("btn-bb");
+  const board = l.boards.find((b) => b.board.join() === flop.join())!;
+  return dealFlop({ ...l, boards: [board] }, setup, mulberry32(1), false)!;
+}

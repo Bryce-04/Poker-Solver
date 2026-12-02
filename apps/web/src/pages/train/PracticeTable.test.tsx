@@ -340,6 +340,37 @@ describe("the flop", () => {
     expect(reached).toBe(true);
   }, 60_000);
 
+  it("a hand that keeps checking or calling can go flop, turn, river, and the river is the last street", async () => {
+    const user = userEvent.setup();
+    const names = (el: HTMLElement) => within(el).getAllByRole("img").map((c) => c.getAttribute("aria-label"));
+    let reached = false;
+    for (let seed = 1; seed < 300 && !reached; seed++) {
+      const { unmount } = render(<PracticeTable filter="flop" onFilter={vi.fn()} onExit={vi.fn()} seed={seed} />);
+      let street = await screen.findByLabelText(/^the (flop|turn|river)$/i, undefined, FLOP_WAIT);
+      const hole = names(screen.getByLabelText(/your hand/i));
+      for (let step = 0; step < 3; step++) {
+        const play = screen.queryByRole("button", { name: /^check$/i }) ?? screen.queryByRole("button", { name: /^call/i });
+        if (!play) break;
+        await user.click(play);
+        const next = screen.queryByRole("button", { name: /continue: the next card/i });
+        if (!next) break;
+        await user.click(next);
+        street = await screen.findByLabelText(/^the (flop|turn|river)$/i, undefined, FLOP_WAIT);
+        expect(names(screen.getByLabelText(/your hand/i))).toEqual(hole); // the same two cards all the way
+        if (/river/i.test(street.getAttribute("aria-label") ?? "")) {
+          expect(names(street)).toHaveLength(5);
+          await user.click(screen.queryByRole("button", { name: /^check$/i }) ?? (screen.getByRole("button", { name: /^call/i }) as HTMLElement));
+          expect(screen.queryByRole("button", { name: /continue: the next card/i })).not.toBeInTheDocument();
+          expect(screen.getByRole("button", { name: /next hand/i })).toBeInTheDocument();
+          reached = true;
+          break;
+        }
+      }
+      unmount();
+    }
+    expect(reached).toBe(true);
+  }, 180_000);
+
   it("offers a Flops chip, and switching to it tells the page", async () => {
     const user = userEvent.setup();
     const { onFilter } = renderTable("all");

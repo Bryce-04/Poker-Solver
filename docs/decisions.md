@@ -6,6 +6,34 @@ or a review approval is enough); flip to **accepted** then.
 
 ---
 
+## 2026-12-02 — The river: chained off the turn, and the practice table plays a hand to the last street
+
+Status: **proposed** (step 4 of adding postflop to Train and Rank; builds on the turn entry below).
+
+**What.** `apps/api/scripts/make_river_library.py` re-solves each flop and turn (the river's ranges come from the turn's
+solution, which comes from the flop's), then for each of the 72 turns and each of the three turn lines (checked
+through, a 25% bet called, a 75% bet called) draws one river card (seeded) and solves the river with the ranges
+narrowed by the turn line (`posterior_ranges` again) and the pot and stacks both lines leave. 216 solves, same
+first-decision nodes as the other streets. **Size: 7.2 MB, 1.1 MB gzipped**, one lazy chunk, fetched only when a BTN vs BB
+turn is on screen (the biggest thing the app ever downloads on demand; see the limits). Three rivers did not reach the
+0.5%-of-pot target in the flop's 250 iterations (worst 0.72%, all with both streets checked, the smallest pots, where
+0.5% of the pot is the tightest absolute target); rivers now get up to 1000, and all 216 are at or under target.
+
+**In the app.** The same `followUp` now handles a turn: after you answer, the opponent answers from its own strategy and,
+along a covered line with a solved river for these two cards, "Continue: the next card" deals the river (story: "The flop
+was checked through. On the turn there was a small bet and a call."). The river is the last street: nothing is dealt after
+it, and the hand ends with "Next hand". Each street is graded like the flop (Drill rule, a Drill decision at weight 1), so
+a hand that goes to the river records up to three rank decisions, plus the preflop one at 0.5.
+
+**Limits.** BTN vs BB only. The three lines on each street; any other action ends the hand. One river card per turn and
+line. The chunk is large: it is fetched in the background as soon as a turn shows, so by the time you answer it is
+usually there, but on a slow connection "Continue" may end the hand ("no solved river for these cards") instead of
+waiting. Making it smaller (fewer turns covered, or a compact encoding) is the obvious next step if that bites. Tests:
+`apps/api/tests/test_river_library_data.py` (shape, the chain from the turn library, the pot arithmetic, one river
+re-solved), `lib/flopLibrary.test.ts`, `pages/train/PracticeTable.test.tsx` (plays a hand flop to river).
+
+---
+
 ## 2026-12-01 — The turn: a library narrowed by the flop line, and the practice table follows a hand to it
 
 Status: **proposed** (step 3 of adding postflop to Train and Rank; the river is next).
